@@ -25,6 +25,7 @@ import {
 } from "@/workspace/repository";
 import { useCustomerData } from "@/workspace/use-customer-data";
 import { ProfileChecklist } from "./CustomerSettings";
+import { ticketPath } from "@/resources/model";
 
 function orderUrl(id: string) {
   return "/dashboard/orders?" + new URLSearchParams({ order: id });
@@ -379,7 +380,13 @@ export function CustomerMessages({ owner }: { owner: string }) {
     </DataView>
   );
 }
-export function CustomerSupport({ owner }: { owner: string }) {
+export function CustomerSupport({
+  owner,
+  ticketHistory = false,
+}: {
+  owner: string;
+  ticketHistory?: boolean;
+}) {
   const query = useCustomerData(owner, loadTickets);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [confirmation, setConfirmation] = useState("");
@@ -427,6 +434,7 @@ export function CustomerSupport({ owner }: { owner: string }) {
               String(f.get("topic")),
               String(f.get("subject")).trim(),
               String(f.get("body")).trim(),
+              (ticketHistory ? String(f.get("order") ?? "") : orderId) || undefined,
             );
             setConfirmation("Your request was recorded. Replies will appear in Messages.");
             setRequestId(crypto.randomUUID());
@@ -441,6 +449,7 @@ export function CustomerSupport({ owner }: { owner: string }) {
               ))}
             </select>
           </label>
+          {ticketHistory && <SupportOrderField owner={owner} initialOrder={orderId} />}
           <Field
             label="Subject"
             name="subject"
@@ -484,6 +493,7 @@ export function CustomerSupport({ owner }: { owner: string }) {
                         {dateLabel(t.created_at)} · {t.topic}
                       </p>
                       <p className="mt-2 whitespace-pre-line wrap-anywhere">{t.body}</p>
+                      <TextLink href={ticketPath + "/" + t.id}>View conversation</TextLink>
                     </details>
                   </li>
                 ))}
@@ -495,5 +505,34 @@ export function CustomerSupport({ owner }: { owner: string }) {
         </DataView>
       </section>
     </div>
+  );
+}
+
+function SupportOrderField({
+  owner,
+  initialOrder,
+}: {
+  owner: string;
+  initialOrder: string | null;
+}) {
+  const query = useCustomerData(owner, loadOrders);
+  return (
+    <DataView {...query}>
+      {(orders) =>
+        orders.length > 0 && (
+          <label className="field-label">
+            Related order (optional)
+            <select name="order" className="workspace-input" defaultValue={initialOrder ?? ""}>
+              <option value="">No order</option>
+              {orders.map((order) => (
+                <option value={order.id} key={order.id}>
+                  {order.id} · {dateLabel(order.created_at)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      }
+    </DataView>
   );
 }

@@ -5,7 +5,7 @@
 **Last Updated:** 2026-11-24
 
 > [!IMPORTANT]
-> The local checkpoint documents development progress. Historical and public release tags below remain proposals.
+> Local checkpoint tags document development progress. Historical and public release tags below remain proposals.
 
 ---
 
@@ -16,6 +16,10 @@ The feature branch `feat/customer-workspace-rebuild` starts at the customer auth
 ## Storefront and workspace checkpoint
 
 `checkpoint/v0.5.0-dev.1` records the 2026-11-24 snapshot of `feat/customer-workspace-rebuild` immediately before the Resources & Support implementation. Its parent is `3477896`. The tag covers the catalog, account access and navigation, custom briefs and PDF receipts, notifications, About page, and Resources prototype. `git rev-parse checkpoint/v0.5.0-dev.1^{commit}` resolves the exact snapshot. [Checkpoint changes](../../CHANGELOG.md#050-dev1---2026-11-24)
+
+## Resources and Support checkpoint
+
+`checkpoint/v0.5.0-dev.2` records the 2026-11-24 Resources and Support implementation on `feat/customer-workspace-rebuild`. It follows `dcf755c`, the pre-hub checkpoint. It includes the responsive hub, publication and search, buyer and staff tickets, and migration `20261124123749_resources_support.sql` with private file access through the Edge Function. Hosted rollout and acceptance are tracked in the operations guide. [Checkpoint changes](../../CHANGELOG.md#050-dev2---2026-11-24) · [Operations guide](../08-operations/RESOURCES_SUPPORT.md)
 
 ## 1. Verified Commit History (Post-Remediation)
 

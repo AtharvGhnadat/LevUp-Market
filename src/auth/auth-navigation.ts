@@ -1,5 +1,6 @@
 import { customerRoutes } from "@/workspace/navigation";
 import { to } from "@/lib/routes";
+import { idPattern, staffPaths, ticketDetailPattern, ticketPath } from "@/resources/model";
 
 const defaultDestination = "/dashboard";
 const returnPaths = new Set([
@@ -9,6 +10,8 @@ const returnPaths = new Set([
   "/checkout",
   "/custom-project",
   "/projects",
+  ticketPath,
+  ...staffPaths,
 ]);
 const returnStorageKey = "levup-auth-return-v1";
 const recoveryStorageKey = "levup-auth-recovery-v1";
@@ -31,10 +34,14 @@ export function safeAuthDestination(value: string | null): string {
     const origin = "https://levup.invalid";
     const url = new URL(value, origin);
     const path = value.split(/[?#]/, 1)[0];
+    const ticketId = ticketDetailPattern.exec(path)?.[1];
     if (
       url.origin !== origin ||
       path !== url.pathname ||
-      (!returnPaths.has(path) && !/^\/projects\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path))
+      (!returnPaths.has(path) &&
+        !/^\/projects\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) &&
+        !/^\/resources\/docs\/projects\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) &&
+        !(ticketId && idPattern.test(ticketId)))
     ) {
       return defaultDestination;
     }

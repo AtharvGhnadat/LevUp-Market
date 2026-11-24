@@ -20,6 +20,10 @@ Architecture document revision `1.1.0` describes the unreleased workspace added 
 
 Architecture document revision `1.2.0` records the storefront catalog in the 2026-11-24 `checkpoint/v0.5.0-dev.1` snapshot. The Vite storefront reads published projects and package prices and terms through existing Supabase policies. Catalog URL parameters hold the browsing criteria, and browser history and tab storage hold a return position. The Vite development catalog handles sample orders locally with tab-scoped receipts. Sample listings are excluded by the production build, and Cashfree retains its server-side activation gate. [Version history](docs/10-releases/VERSION_HISTORY.md#storefront-and-workspace-checkpoint)
 
+## Resources and Support revision
+
+Architecture document revision `1.3.0` adds a public publishing and search model, a customer and staff support workspace, and a Supabase Edge Function for private file delivery. Customer tickets, account identities, verified entitlements, audit logs, and notification delivery are reused. [Routes, permissions, and rollout](docs/08-operations/RESOURCES_SUPPORT.md)
+
 ## Current Architectural Decisions
 
 | ADR                                                                    | Title                                        | Status   |

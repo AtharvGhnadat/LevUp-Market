@@ -1,7 +1,10 @@
 import { NotificationCenter } from "./NotificationCenter";
 import type { User } from "@supabase/supabase-js";
+import { lazy } from "react";
 import { CustomerWorkspaceLayout } from "@/components/workspace/CustomerWorkspaceLayout";
 import { customerRoutes } from "@/workspace/navigation";
+import { idPattern, staffPaths, ticketDetailPattern, ticketPath } from "@/resources/model";
+import { TicketConversation } from "./resources/TicketConversation";
 import { CustomerAddresses } from "./CustomerAddresses";
 import { ProfileSettings, SecuritySettings, SettingsHome } from "./CustomerSettings";
 import {
@@ -12,6 +15,12 @@ import {
   CustomerSupport,
   Overview,
 } from "./CustomerWork";
+
+const ResourceStaffWorkspace = lazy(() =>
+  import("./resources/ResourceStaffWorkspace").then((module) => ({
+    default: module.ResourceStaffWorkspace,
+  })),
+);
 
 const pages: Record<string, (user: User) => React.ReactNode> = {
   "/dashboard": (u) => <Overview owner={u.id} />,
@@ -31,6 +40,44 @@ const pages: Record<string, (user: User) => React.ReactNode> = {
   "/account/addresses": (u) => <CustomerAddresses owner={u.id} />,
 };
 export function AccountPage({ path }: { path: string }) {
+  const ticketId = ticketDetailPattern.exec(path)?.[1];
+  if (path === ticketPath || ticketId || staffPaths.includes(path)) {
+    const editorial = path === "/admin/resources";
+    const staff = staffPaths.includes(path);
+    return (
+      <CustomerWorkspaceLayout
+        path={path}
+        title={
+          staff
+            ? editorial
+              ? "Resource management"
+              : "Support workspace"
+            : ticketId
+              ? "Support ticket"
+              : "My support tickets"
+        }
+        description={
+          staff
+            ? "Manage published resources and customer support."
+            : "Open a request, track its status, and keep your replies and files together."
+        }
+      >
+        {(user) =>
+          staff ? (
+            <ResourceStaffWorkspace owner={user.id} editorial={editorial} />
+          ) : ticketId ? (
+            idPattern.test(ticketId) ? (
+              <TicketConversation id={ticketId} />
+            ) : (
+              <p>Ticket unavailable.</p>
+            )
+          ) : (
+            <CustomerSupport owner={user.id} ticketHistory />
+          )
+        }
+      </CustomerWorkspaceLayout>
+    );
+  }
   const route = customerRoutes.find((item) => item.href === path);
   if (!route) return null;
   const orderDetail =

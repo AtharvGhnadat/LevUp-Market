@@ -13,25 +13,25 @@ export type ResourceLink = {
 /** Routes follow the PRD route inventory (section 10) where one exists. */
 export const resourceLinks: ResourceLink[] = [
   {
-    href: "/resources/project-guidelines",
+    href: "/resources/guides",
     label: "Project Guides",
     description: "Learn, select, and build engineering projects",
     icon: BookOpen,
   },
   {
-    href: "/resources/documentation",
+    href: "/resources/docs",
     label: "Documentation",
     description: "Technical files, setup and implementation",
     icon: FileCode2,
   },
   {
-    href: "/faq",
+    href: "/resources/help",
     label: "Help Center",
     description: "Purchases, downloads, accounts, refunds",
     icon: HelpCircle,
   },
   {
-    href: "/dashboard/support",
+    href: "/resources/support",
     label: "Contact Support",
     description: "Get assistance from the engineering team",
     icon: Headphones,
@@ -75,9 +75,9 @@ export const footerGroups: Array<{ title: string; links: NavLink[] }> = [
     title: "Support",
     links: [
       { label: "Contact Support", href: "/dashboard/support" },
-      { label: "Help Center", href: "/faq" },
-      { label: "Project Guides", href: "/resources/project-guidelines" },
-      { label: "Documentation", href: "/resources/documentation" },
+      { label: "Help Center", href: "/resources/help" },
+      { label: "Project Guides", href: "/resources/guides" },
+      { label: "Documentation", href: "/resources/docs" },
     ],
   },
   {

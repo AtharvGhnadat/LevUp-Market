@@ -12,6 +12,23 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.5.0-dev.2] - 2026-11-24
+
+Feature-branch checkpoint `checkpoint/v0.5.0-dev.2`.
+
+### Added
+
+- Resources & Support now links searchable guides, categorized buyer help, documentation, and a customer ticket workspace. Hardware, Software, and Hybrid filters apply across guides and technical documentation.
+- Administrators can manage resource publication and assign tickets. Assigned support staff can respond and manage status, and customers can associate an order, reply, track progress, and attach files.
+
+### Fixed
+
+- Restricted documentation references the catalog's text project IDs. The migration also accepts IDs that are not UUIDs.
+
+### Security
+
+- Private file downloads use short-lived links after ticket ownership or purchase entitlement checks. The support migration adds RLS, request and attachment limits, and audit records. Staff replies and status changes reuse the existing in-app and preference-aware notification flow.
+
 ## [0.5.0-dev.1] - 2026-11-24
 
 Feature-branch checkpoint `checkpoint/v0.5.0-dev.1`.

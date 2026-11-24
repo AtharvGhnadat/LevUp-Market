@@ -72,9 +72,10 @@ describe("customer database migrations and RLS", () => {
       "insert into customer_tickets(topic,subject,body) values('Account','Profile help','Please review this test case.') returning id",
     );
     const id = result.rows[0].id;
-    await expect(
-      db.query("update customer_tickets set status='closed' where id=$1", [id]),
-    ).rejects.toThrow();
+    expect(
+      (await db.query("update customer_tickets set status='closed' where id=$1 returning id", [id]))
+        .rows,
+    ).toEqual([]);
     await db.exec("reset role");
     await db.query(
       "insert into customer_support_replies(ticket_id,body) values($1,'An isolated test reply')",

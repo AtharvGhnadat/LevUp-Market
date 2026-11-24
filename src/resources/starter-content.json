@@ -1,0 +1,94 @@
+[
+  {
+    "slug": "choose-an-engineering-project",
+    "kind": "guide",
+    "discipline": null,
+    "title": "How to choose the right engineering project",
+    "summary": "Compare the skills, tools, delivery format, and support each package requires.",
+    "body": "Start with the outcome you need to demonstrate. If it depends on a particular controller, operating system, or sensor, filter the catalog for that requirement first.\n\nRead the selected package before purchasing. A digital package may include source files and setup instructions. A kit or assembled build may include physical components. The listing should specify what is included, what you will need separately, and whether delivery and setup support are available.\n\nChoose custom development when a ready-made design cannot meet a required constraint. Include the deadline, success criteria, and interfaces in your project brief."
+  },
+  {
+    "slug": "sensor-integration",
+    "kind": "guide",
+    "discipline": "hardware",
+    "title": "Sensor integration and setup guide",
+    "summary": "Check pin assignments, voltage levels, and signal behavior before integrating a sensor.",
+    "body": "Review the board and sensor data sheets and compare their supply and logic-voltage limits. With power disconnected, wire power, a shared ground, and the documented signal pins. Use a level shifter if either device requires one.\n\nStart with one sensor and a minimal readout. Confirm readings at several known positions or conditions. Record the pins and expected range before connecting the rest of the project."
+  },
+  {
+    "slug": "development-environment",
+    "kind": "guide",
+    "discipline": "software",
+    "title": "Setting up the development environment",
+    "summary": "Install the correct runtime, dependencies, and tools for your project.",
+    "body": "Open the project README and confirm the supported runtime, toolchain, and version. Install dependencies with the lockfile and copy the sample configuration to a local file. Keep passwords and service credentials out of source control.\n\nRun the documented build and a minimal example before making changes. Record any setup differences so a teammate can reproduce the same environment."
+  },
+  {
+    "slug": "integrate-a-hybrid-build",
+    "kind": "guide",
+    "discipline": "hybrid",
+    "title": "Building a complete system: hardware + software",
+    "summary": "Connect a working device to its software and verify the complete workflow.",
+    "body": "Test the hardware and software independently first. Agree on the interface, data format, update interval, and expected behavior when the connection drops.\n\nConnect the two with a minimal test, log the inputs and outputs, and exercise both a normal run and a restart. Document the tested firmware and application versions with the final build."
+  },
+  {
+    "slug": "hardware-setup-checklist",
+    "kind": "doc",
+    "discipline": "hardware",
+    "title": "Hardware project setup checklist",
+    "summary": "Review the bill of materials, wiring, power, and first-boot checks.",
+    "body": "Match part numbers and quantities against the package bill of materials. Use the diagram for the specific board revision. Check each connection with power off, including supply polarity and ground.\n\nUse the documented power supply and boot the controller with only essential peripherals attached. Add components one at a time and check the expected behavior after each change."
+  },
+  {
+    "slug": "software-configuration",
+    "kind": "doc",
+    "discipline": "software",
+    "title": "Software configuration and integration",
+    "summary": "Find application setup, dependency, and integration checks.",
+    "body": "Use the package README to locate environment options and required credentials. Keep configuration values in the documented local environment file and use a development account for external integrations.\n\nConfirm the application can boot, check one representative input and output, and record any integration services that need separate setup."
+  },
+  {
+    "slug": "system-commissioning",
+    "kind": "doc",
+    "discipline": "hybrid",
+    "title": "Hybrid system commissioning checklist",
+    "summary": "Verify firmware, communications, and the end-to-end workflow before handoff.",
+    "body": "Record the hardware revision, firmware version, application version, and interface settings. Check that the hardware reports a known input and the software displays it correctly.\n\nSwitch the device off and on and confirm the system reconnects. Capture the expected signal states and attach them to the handoff notes."
+  },
+  {
+    "slug": "accessing-project-files",
+    "kind": "help",
+    "help_topic": "files",
+    "discipline": null,
+    "title": "Accessing files after purchase",
+    "summary": "Find digital deliverables and resolve missing file access.",
+    "body": "Sign in with the same account you used for the order and open My Projects. Active deliverables for that account appear with the purchase. Protected documentation downloads use short-lived links. Open the project documentation again to generate a fresh download when a link expires.\n\nIf a file has not appeared, check the order status and the selected package. Contact support with the order reference and the file you expected. Keep passwords and payment details out of the message."
+  },
+  {
+    "slug": "what-a-package-includes",
+    "kind": "help",
+    "help_topic": "purchases",
+    "discipline": null,
+    "title": "What does a project package include?",
+    "summary": "Find the exact files, hardware, and assistance included in a package.",
+    "body": "Each package describes its own deliverables. Review the contents, delivery format, and support terms on the project page before checkout. When a component or file is essential to your work, confirm it is listed in the package you select."
+  },
+  {
+    "slug": "delivery-and-tracking",
+    "kind": "help",
+    "help_topic": "delivery",
+    "discipline": null,
+    "title": "Where can I check my delivery?",
+    "summary": "Check your account for order status and request help with delivery.",
+    "body": "Open My Orders from your account and select the order. Digital files and physical packages have different delivery timelines. Check the package terms for the expected schedule. If the status is unclear, open a support ticket and associate the order."
+  },
+  {
+    "slug": "request-a-project-change",
+    "kind": "help",
+    "help_topic": "changes",
+    "discipline": null,
+    "title": "How do I request a project change?",
+    "summary": "Tell the team what changed and ask for a revised scope.",
+    "body": "Open support from your account and include the current project or custom request reference. Describe what you want changed and whether it affects your deadline. The team will review the revision and confirm any scope, cost, or timing implications before it proceeds."
+  }
+]

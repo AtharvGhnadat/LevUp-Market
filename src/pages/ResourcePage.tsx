@@ -4,11 +4,28 @@ import { HelpCenter } from "./resources/HelpCenter";
 import { ProjectGuides } from "./resources/ProjectGuides";
 import { Documentation } from "./resources/Documentation";
 import { ContactSupport } from "./resources/ContactSupport";
+import { KnowledgeArticle, KnowledgeLibrary } from "./resources/KnowledgePages";
+import { kindRoutes, slugPattern, type ResourceKind } from "@/resources/model";
+import { to } from "@/lib/routes";
 
 export function ResourcePage({ path }: { path: string }) {
   if (path === "/about") {
     return <AboutPage />;
   }
+
+  for (const [kind, prefix] of Object.entries(kindRoutes)) {
+    if (path.startsWith(prefix + "/")) {
+      const slug = path.slice(prefix.length + 1);
+      if (slug.length <= 80 && slugPattern.test(slug)) {
+        return <KnowledgeArticle kind={kind as ResourceKind} slug={slug} />;
+      }
+      break;
+    }
+  }
+  if (path === "/resources/guides") return <KnowledgeLibrary kind="guide" />;
+  if (path === "/resources/docs") return <KnowledgeLibrary kind="doc" />;
+  if (path === "/resources/help") return <KnowledgeLibrary kind="help" />;
+  if (path === "/resources/support" || path === "/contact") return <ContactSupport />;
 
   if (path === "/resources/project-guidelines" || path === "/resources/project-guides") {
     return <ProjectGuides />;
@@ -22,9 +39,13 @@ export function ResourcePage({ path }: { path: string }) {
     return <HelpCenter />;
   }
 
-  if (path === "/contact") {
-    return <ContactSupport />;
-  }
-
-  return <ResourceHub />;
+  if (path === "/resources") return <ResourceHub />;
+  return (
+    <section className="mx-auto max-w-5xl px-5 py-12">
+      <h1 className="font-display text-3xl font-bold">Resource unavailable</h1>
+      <a className="mt-3 inline-block text-volt-text underline" href={to("/resources")}>
+        Browse resources
+      </a>
+    </section>
+  );
 }

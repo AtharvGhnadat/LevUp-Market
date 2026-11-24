@@ -186,11 +186,17 @@ export async function loadTickets(owner: string): Promise<Ticket[]> {
       .order("created_at", { ascending: false }),
   );
 }
-export async function createTicket(id: string, topic: string, subject: string, body: string) {
+export async function createTicket(
+  id: string,
+  topic: string,
+  subject: string,
+  body: string,
+  orderId?: string,
+) {
   const db = getSupabaseClient();
   const result = await db
     .from("customer_tickets")
-    .insert({ id, topic, subject, body })
+    .insert({ id, topic, subject, body, ...(orderId ? { order_id: orderId } : {}) })
     .select("id")
     .single();
   if (result.error?.code === "23505")
@@ -205,6 +211,7 @@ export async function loadReplies(owner: string): Promise<Reply[]> {
         "id,body,created_at,customer_tickets!inner(id,subject),customer_reply_reads(reply_id)",
       )
       .eq("customer_tickets.user_id", owner)
+      .eq("author_role", "support")
       .order("created_at", { ascending: false })
       .returns<Reply[]>(),
   );
@@ -214,6 +221,7 @@ export async function hasUnreadReplies(owner: string) {
     .from("customer_support_replies")
     .select("id,customer_tickets!inner(user_id),customer_reply_reads(reply_id)")
     .eq("customer_tickets.user_id", owner)
+    .eq("author_role", "support")
     .is("customer_reply_reads", "null")
     .limit(1);
   return data(result).length > 0;

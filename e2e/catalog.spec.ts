@@ -22,8 +22,8 @@ test.describe("Storefront & Catalog Flow", () => {
     // Verify hero heading
     const heroTitle = page.locator("#hero-title");
     await expect(heroTitle).toBeVisible();
-    await expect(heroTitle).toContainText("Academic Projects");
-    await expect(heroTitle).toContainText("Supported.");
+    await expect(heroTitle).toContainText("Ideas become projects.");
+    await expect(heroTitle).toContainText("Projects become progress.");
 
     // Verify value/benefit assurance strip
     await expect(page.getByText("Source Code & Documentation").first()).toBeVisible();
@@ -31,9 +31,11 @@ test.describe("Storefront & Catalog Flow", () => {
 
     // Verify How It Works section
     await expect(page.locator("#how-title")).toContainText("How LevUp Projects Works");
-    await expect(page.getByText("1. Explore Projects")).toBeVisible();
-    await expect(page.getByText("4. Receive Delivery")).toBeVisible();
-    await expect(page.getByText("1. Submit Requirements")).toBeVisible();
+    const steps = page.getByRole("region", { name: "How LevUp Projects Works" });
+    await expect(steps.getByRole("heading", { name: "Explore Projects" })).toBeVisible();
+    await expect(steps.getByRole("heading", { name: "Receive Delivery" })).toBeVisible();
+    await steps.getByRole("button", { name: "Custom Development" }).click();
+    await expect(steps.getByRole("heading", { name: "Submit Requirements" })).toBeVisible();
 
     // Verify Category Grid
     await expect(page.locator("#categories-title")).toContainText("Explore Project Categories");
@@ -249,7 +251,7 @@ test.describe("Storefront & Catalog Flow", () => {
     await expect(catalog.getByRole("button", { name: "Filters", exact: true })).toBeInViewport();
     await expect(catalog.getByRole("combobox", { name: "Sort projects" })).toBeInViewport();
     await catalog.getByRole("link", { name: "Request a quote for Controller 9" }).click();
-    await expect(page.getByLabel("Project title", { exact: true })).toHaveValue(
+    await expect(page.getByRole("textbox", { name: "Project title", exact: true })).toHaveValue(
       "Custom build: Controller 9",
     );
   });

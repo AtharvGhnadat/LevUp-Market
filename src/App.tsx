@@ -11,6 +11,7 @@ import { PlannedRoutePage } from "@/pages/PlannedRoutePage";
 import { CartProvider } from "@/state/cart";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { authEntry, safeAuthDestination } from "@/auth/auth-navigation";
+import { staffPaths, ticketDetailPattern, ticketPath } from "@/resources/model";
 
 const ResourcePage = lazy(() =>
   import("@/pages/ResourcePage").then((module) => ({ default: module.ResourcePage })),
@@ -100,7 +101,12 @@ const authPages = {
 export default function App() {
   usePageAnchors();
   const path = currentRoute();
-  const workspace = customerRoutes.some((route) => route.href === path);
+  const workspace =
+    customerRoutes.some((route) => route.href === path) ||
+    path === ticketPath ||
+    ticketDetailPattern.test(path) ||
+    staffPaths.includes(path);
+  const resources = path === "/resources" || path.startsWith("/resources/");
   const authPage = Object.prototype.hasOwnProperty.call(authPages, path)
     ? authPages[path as keyof typeof authPages]
     : null;
@@ -121,16 +127,7 @@ export default function App() {
               <Suspense fallback={<PageLoading />}>
                 <AccountPage path={path} />
               </Suspense>
-            ) : [
-                "/resources",
-                "/resources/project-guidelines",
-                "/resources/project-guides",
-                "/resources/documentation",
-                "/docs",
-                "/faq",
-                "/contact",
-                "/about",
-              ].includes(path) ? (
+            ) : resources || ["/docs", "/faq", "/contact", "/about"].includes(path) ? (
               <Suspense fallback={<PageLoading />}>
                 <ResourcePage path={path} />
               </Suspense>
@@ -178,7 +175,7 @@ export default function App() {
               <PlannedRoutePage path={path} />
             )}
           </main>
-          {!authPage && path !== "/projects" && path !== "/custom-project" && (
+          {!authPage && !resources && path !== "/projects" && path !== "/custom-project" && (
             <CustomProjectBanner />
           )}
           <SiteFooter currentPath={path} />
