@@ -16,6 +16,10 @@
 
 Architecture document revision `1.1.0` describes the unreleased workspace added on the customer authentication branch. It reuses the profile created at registration and the existing order tables. PostgreSQL ownership policies and column grants cover the new private customer records. The original baseline above remains the historical comparison point. [Current architecture](docs/01-architecture/ARCHITECTURE.md)
 
+## Storefront catalog revision
+
+Architecture document revision `1.2.0` records the storefront catalog in the 2026-11-24 `checkpoint/v0.5.0-dev.1` snapshot. The Vite storefront reads published projects and package prices and terms through existing Supabase policies. Catalog URL parameters hold the browsing criteria, and browser history and tab storage hold a return position. The Vite development catalog handles sample orders locally with tab-scoped receipts. Sample listings are excluded by the production build, and Cashfree retains its server-side activation gate. [Version history](docs/10-releases/VERSION_HISTORY.md#storefront-and-workspace-checkpoint)
+
 ## Current Architectural Decisions
 
 | ADR                                                                    | Title                                        | Status   |

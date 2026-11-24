@@ -1,4 +1,4 @@
-import { initializeApp } from "firebase/app";
+import { firebaseConfig, getFirebaseApp } from "@/lib/firebase";
 import {
   browserPopupRedirectResolver,
   GoogleAuthProvider,
@@ -8,21 +8,30 @@ import {
   signOut,
 } from "firebase/auth";
 import { getSupabaseClient } from "@/lib/supabase";
-
-export const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyCiee_12CzUZJY_VsuJQE5LRHVDlfz5PaY",
-  authDomain: "levup-market.firebaseapp.com",
-  projectId: "levup-market",
-  storageBucket: "levup-market.firebasestorage.app",
-  messagingSenderId: "543755432256",
-  appId: "1:543755432256:web:c425d19674e1303df30aa5",
-  measurementId: "G-80DZQ3NFM7",
-};
+import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase-config";
 
 export const googleSignInConfigured = Boolean(firebaseConfig.apiKey);
 
+export async function checkGoogleProvider(
+  signal: AbortSignal,
+): Promise<"enabled" | "disabled" | "unknown"> {
+  try {
+    const response = await fetch(getSupabaseUrl().replace(/\/+$/, "") + "/auth/v1/settings", {
+      headers: { apikey: getSupabaseAnonKey() },
+      signal,
+    });
+    if (!response.ok) return "unknown";
+    const settings: { external?: { google?: unknown } } = await response.json();
+    if (settings.external?.google === false) return "disabled";
+    if (settings.external?.google === true) return "enabled";
+  } catch {
+    // A temporary settings check failure should not block the popup.
+  }
+  return "unknown";
+}
+
 function createGoogleAuth() {
-  const app = initializeApp(firebaseConfig, "levup-google");
+  const app = getFirebaseApp();
   return initializeAuth(app, {
     persistence: inMemoryPersistence,
     popupRedirectResolver: browserPopupRedirectResolver,
@@ -43,9 +52,11 @@ export async function signInWithGoogle() {
       token: credential.idToken,
       access_token: credential.accessToken,
     });
-    if (error || !data.session) throw new Error("Google session exchange failed");
+    if (error) throw error;
+    if (!data.session) throw new Error("Google session exchange failed");
   } finally {
-    await signOut(auth);
+    // Firebase uses memory persistence. Cleanup must not hide the Supabase result.
+    await signOut(auth).catch(() => undefined);
   }
 }
 
@@ -53,6 +64,12 @@ export function googleErrorMessage(error: unknown) {
   const code = error && typeof error === "object" && "code" in error ? error.code : "";
   if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request")
     return "Google sign-in was cancelled. You can try again.";
+  if (code === "provider_disabled" || code === "auth/operation-not-allowed")
+    return "Google sign-in is not enabled here. Continue with email.";
+  if (code === "auth/unauthorized-domain")
+    return "Google sign-in is unavailable at this address. Continue with email.";
+  if (code === "auth/network-request-failed")
+    return "We could not reach Google. Check your connection and try again.";
   if (code === "auth/popup-blocked")
     return "Allow pop-ups for this site, then try Google sign-in again.";
   return "Google sign-in is unavailable. Try again or continue with email.";

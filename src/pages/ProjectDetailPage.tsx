@@ -5,15 +5,23 @@ import { ProjectInformationTabs } from "@/components/project-detail/ProjectInfor
 import { ProjectMetadata } from "@/components/project-detail/ProjectMetadata";
 import { PurchaseConfigurator } from "@/components/project-detail/PurchaseConfigurator";
 import { RelatedProjects } from "@/components/project-detail/RelatedProjects";
-import { ButtonLink } from "@/components/ui/Button";
 import { getProjectDetail } from "@/data/project-details";
-import { to } from "@/lib/routes";
+import { PublishedProjectDetail } from "./PublishedProjectDetail";
 
 export function ProjectDetailPage({ slug }: { slug: string }) {
   const project = getProjectDetail(slug);
+  const fromPublishedCatalog =
+    new URLSearchParams(window.location.search).get("catalog") === "published";
+  if (fromPublishedCatalog || !project) return <PublishedProjectDetail key={slug} slug={slug} />;
+  return <LegacyProjectDetail project={project} />;
+}
 
+function LegacyProjectDetail({
+  project,
+}: {
+  project: NonNullable<ReturnType<typeof getProjectDetail>>;
+}) {
   useEffect(() => {
-    if (!project) return;
     const previousTitle = document.title;
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     const previousDescription = description?.content;
@@ -24,21 +32,6 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
       if (description && previousDescription) description.content = previousDescription;
     };
   }, [project]);
-
-  if (!project) {
-    return (
-      <div className="mx-auto max-w-[1440px] px-5 py-20 text-center sm:px-8">
-        <p className="text-sm text-copper-ink">Project unavailable</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold text-ink">Project not found</h1>
-        <p className="mt-3 text-muted">
-          This project is not part of the current demonstration catalog.
-        </p>
-        <ButtonLink href={to("/projects")} variant="ink" className="mt-6">
-          Explore Projects
-        </ButtonLink>
-      </div>
-    );
-  }
 
   return (
     <div className="bg-paper">

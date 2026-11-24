@@ -7,15 +7,49 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { isLocalCatalogEnabled } from "@/catalog/catalog-repository";
+import { isPreviewProjectSlug } from "@/catalog/catalog-state";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { formatPrice } from "@/lib/format";
 import { getPaymentGatewayStatus, launchCashfreeCheckout } from "@/lib/cashfree";
 import { to } from "@/lib/routes";
-import { useCart } from "@/state/cart";
+import { useCart, type CartItem } from "@/state/cart";
+import { CatalogPreviewCheckout } from "./CatalogPreviewCheckout";
 
 export function CheckoutPage() {
   const { items } = useCart();
+  const previewItems = items.filter((item) => isPreviewProjectSlug(item.slug));
+  const regularItems = items.filter((item) => !isPreviewProjectSlug(item.slug));
+  const wantsPreview = new URLSearchParams(window.location.search).get("catalog") === "preview";
+
+  if (wantsPreview && isLocalCatalogEnabled()) {
+    return <CatalogPreviewCheckout items={previewItems} />;
+  }
+
+  if (wantsPreview || regularItems.length === 0) {
+    return (
+      <Container className="py-12 text-alloy">
+        <h1 className="font-display text-2xl font-semibold">Checkout</h1>
+        <p className="mt-3 text-muted">Choose an eligible project in your cart to continue.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <ButtonLink href={to("/cart")} variant="ink">
+            Return to cart
+          </ButtonLink>
+          {previewItems.length > 0 && isLocalCatalogEnabled() && (
+            <ButtonLink href={to("/checkout?catalog=preview")} variant="outline">
+              Open test checkout
+            </ButtonLink>
+          )}
+        </div>
+      </Container>
+    );
+  }
+
+  return <CashfreeCheckout items={regularItems} />;
+}
+
+function CashfreeCheckout({ items: checkoutItems }: { items: CartItem[] }) {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -36,31 +70,12 @@ export function CheckoutPage() {
     };
   }, []);
 
-  // Determine total amount from cart or default sample project if cart is empty
-  const cartTotalPaise = items.reduce((sum, item) => {
+  const totalPaise = checkoutItems.reduce((sum, item) => {
     return (
       sum + (item.configuration?.configurationTotal || item.configuration?.packagePrice || 249900)
     );
   }, 0);
 
-  // If cart is empty, provide a default academic item for checkout testing
-  const checkoutItems =
-    items.length > 0
-      ? items
-      : [
-          {
-            slug: "autonomous-obstacle-avoidance-rover",
-            title: "Autonomous Obstacle Avoidance Robot",
-            configuration: {
-              packageName: "Standard",
-              packagePrice: 249900,
-              configurationTotal: 249900,
-            },
-            addedAt: new Date().toISOString(),
-          },
-        ];
-
-  const totalPaise = items.length > 0 ? cartTotalPaise : 249900;
   const totalRupees = totalPaise / 100;
 
   const handleSubmit = async (e: React.FormEvent) => {

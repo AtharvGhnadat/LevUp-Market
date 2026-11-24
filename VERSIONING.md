@@ -35,9 +35,13 @@ This project uses [Semantic Versioning 2.0.0](https://semver.org/): `MAJOR.MINOR
 
 The customer workspace branch adds migration `20261119150227` and extends the authentication PR. Its CI and screenshots document a development milestone. Assign a release version when a reviewed integration commit reaches the release branch. [Workspace verification](docs/07-testing/CUSTOMER_WORKSPACE_REBUILD.md)
 
+The November 24 storefront and workspace snapshot is tracked as [0.5.0-dev.1](CHANGELOG.md#050-dev1---2026-11-24). The private package version remains `0.0.1`. The localhost test catalog and receipts are development features. Published listings require approved assets and prices. Cashfree activation follows its existing credential-rotation gate.
+
 ## Git Tagging
 
-Tags are applied to commits on `main` only, after a successful CI run and manual verification:
+Release tags are applied to commits on `main` only, after a successful CI run and manual verification. A local annotated `checkpoint/v<version>-dev.<number>` tag may record a feature-branch baseline with its verification and known gaps in [Version History](docs/10-releases/VERSION_HISTORY.md). Checkpoints carry no deployment status.
+
+Example release tag after approval:
 
 ```bash
 git tag -a v0.1.0 -m "chore: engineering foundation complete"

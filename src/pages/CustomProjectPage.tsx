@@ -1,44 +1,39 @@
-import { useAuth } from "@/auth/auth-context";
+import "./custom-project-layout.css";
 import {
-  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Code2,
   Cpu,
   Download,
   FileText,
-  Info,
   Layers,
   Paperclip,
-  RotateCcw,
-  Trash2,
+  X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useAuth } from "@/auth/auth-context";
+import { authEntry } from "@/auth/auth-navigation";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
-import { Eyebrow } from "@/components/ui/Eyebrow";
+import { howItWorksHref } from "@/data/navigation";
 import {
   ACCEPTED_ATTACHMENT_EXTENSIONS,
   budgetRangeOptions,
-  buildSpecificationExport,
-  categoryOptions,
-  classificationOptions,
+  buildWorkspaceBrief,
   clearCustomProjectDraft,
-  customProjectWorkflowStages,
-  deliverableOptions,
   eligibleDeliverablesFor,
   emptyCustomProjectForm,
   formatFileSize,
   loadCustomProjectDraft,
-  MAX_ATTACHMENTS,
   parseCustomProjectUrlPrefill,
   saveCustomProjectDraft,
+  purposeOptions,
+  timelineOptions,
   todayIsoDate,
   validateAttachmentCandidate,
-  validateCustomProjectForm,
-  validateEngineeringBrief,
-  type AttachmentMetadata,
+  validateBriefStep,
   type CustomProjectFieldErrors,
   type CustomProjectFormState,
   type ProjectClassification,
@@ -46,1416 +41,1059 @@ import {
 import { cn } from "@/lib/cn";
 import { to } from "@/lib/routes";
 
-type RequisitionPhase = "edit" | "review" | "submitted";
-
-const classificationIconMap: Record<ProjectClassification, typeof Code2> = {
-  software: Code2,
-  hardware: Cpu,
-  hybrid: Layers,
+const disciplines = [
+  { value: "hardware", label: "Hardware", icon: Cpu },
+  { value: "software", label: "Software", icon: Code2 },
+  { value: "hybrid", label: "Hybrid", icon: Layers },
+] as const;
+const stages = ["Your idea", "Requirements", "Planning", "Contact & review"];
+const compactStages = ["Idea", "Specs", "Plan", "Review"];
+const stageDescriptions = [
+  "Give the project a working title and describe the outcome you want.",
+  "Share what you know. We can recommend an approach for any details you leave blank.",
+  "Tell us your timeline and purpose. Add a budget, files, or deliverables if you have them.",
+  "Check your brief and confirm how we should contact you.",
+];
+const ideaExamples = {
+  hardware: {
+    title: "Soil moisture alarm",
+    build: "A battery-powered sensor that sounds an alarm when the soil is dry.",
+    problem: "I need to know when the seedlings need watering.",
+  },
+  software: {
+    title: "Workshop inventory tracker",
+    build: "A web app that records which tools have been borrowed and when they are due back.",
+    problem: "We lose track of tools when several teams share the workshop.",
+  },
+  hybrid: {
+    title: "Remote plant watering system",
+    build:
+      "A sensor and pump that water plants when the soil dries out, with a dashboard to check their status.",
+    problem: "I can’t check or water the plants when I’m away.",
+  },
 };
+const controlClass =
+  "brief-control mt-1.5 block min-h-11 w-full min-w-0 rounded-md border border-alloy/25 bg-white px-3 py-2.5 text-base leading-snug text-alloy placeholder:text-muted/80 aria-invalid:border-red-700 sm:text-sm";
+type BriefText = {
+  [K in keyof CustomProjectFormState]: CustomProjectFormState[K] extends string ? K : never;
+}[keyof CustomProjectFormState];
 
-function getInitialFormState(): {
-  form: CustomProjectFormState;
-  draftRestored: boolean;
-  savedAt: string;
-} {
-  const prefill = parseCustomProjectUrlPrefill(window.location.search);
-  const hasPrefill = Object.keys(prefill).length > 0;
-  const saved = loadCustomProjectDraft(window.localStorage);
+const hardwareFields = [
+  ["components", "Components", "Mechanical parts, power supplies, actuators"],
+  ["controllers", "Controllers", "Arduino, ESP32, Raspberry Pi"],
+  ["sensors", "Sensors or modules", "Moisture sensor, camera, GPS"],
+  ["powerRequirements", "Power requirements", "Battery, USB, mains"],
+  ["installationLimitations", "Size or installation limits", "Fits inside an existing enclosure"],
+  [
+    "hardwareSpecs",
+    "Hardware specifications",
+    "Dimensions, power, environment or operating limits",
+  ],
+] as const;
+const softwareFields = [
+  ["techStack", "Technology preferences", "Preferred languages, frameworks or tools"],
+  ["integrations", "Integrations", "APIs, databases or connected services"],
+] as const;
 
-  if (hasPrefill && !saved) {
-    return {
-      form: { ...emptyCustomProjectForm, ...prefill },
-      draftRestored: false,
-      savedAt: "",
-    };
-  }
-
-  if (saved) {
-    return {
-      form: saved.state,
-      draftRestored: true,
-      savedAt: saved.savedAt,
-    };
-  }
-
-  return {
-    form: { ...emptyCustomProjectForm },
-    draftRestored: false,
-    savedAt: "",
+function BriefField({
+  field,
+  label,
+  value,
+  error,
+  placeholder,
+  multiline,
+  required = false,
+  type = "text",
+  onChange,
+}: {
+  field: BriefText;
+  label: string;
+  value: string;
+  error?: string;
+  placeholder?: string;
+  multiline?: boolean;
+  required?: boolean;
+  type?: string;
+  onChange: (field: BriefText, value: string) => void;
+}) {
+  const id = field === "expectedFunctionality" ? "cp-functionality" : "cp-" + field;
+  const props = {
+    id,
+    value,
+    placeholder,
+    maxLength:
+      field === "title"
+        ? 160
+        : field === "contactName"
+          ? 100
+          : field === "contactPhone"
+            ? 25
+            : multiline
+              ? 3000
+              : 500,
+    "aria-invalid": Boolean(error),
+    "aria-required": required || undefined,
+    "aria-describedby": error ? id + "-error" : undefined,
+    className: controlClass,
   };
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="block text-sm font-semibold">
+        {label}
+        {required && (
+          <span aria-hidden="true" className="ml-1 text-volt-text">
+            *
+          </span>
+        )}
+      </label>
+      {multiline ? (
+        <textarea {...props} rows={2} onChange={(event) => onChange(field, event.target.value)} />
+      ) : (
+        <input {...props} type={type} onChange={(event) => onChange(field, event.target.value)} />
+      )}
+      {error && (
+        <p id={id + "-error"} className="mt-1 text-sm text-red-800">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function focusBriefContent(target: HTMLElement | null, scrollArea: HTMLDivElement | null) {
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  if (scrollArea && getComputedStyle(scrollArea).overflowY === "auto") {
+    scrollArea.scrollTo({ top: 0, behavior: "instant" });
+  } else {
+    target.scrollIntoView({ block: "start", behavior: "instant" });
+  }
 }
 
 export function CustomProjectPage() {
   const { state: customer } = useAuth();
-  const signedIn = customer.status === "signed-in";
-  const [sending, setSending] = useState(false),
-    [sendError, setSendError] = useState("");
-  const requestKey = useRef<string | null>(null);
-  const submitting = useRef(false);
-  async function submitToWorkspace() {
-    if (customer.status !== "signed-in" || submitting.current) return;
-    if (form.title.trim().length > 160) {
-      setSendError("Shorten the project title to 160 characters before submitting.");
-      return;
-    }
-    submitting.current = true;
-    setSending(true);
-    setSendError("");
-    try {
-      requestKey.current ??= crypto.randomUUID();
-      const { submitBrief } = await import("@/workspace/repository");
-      await submitBrief(form, requestKey.current);
-      clearCustomProjectDraft(window.localStorage);
-      window.location.assign(to("/dashboard/custom-requests"));
-    } catch {
-      setSendError("We couldn’t confirm submission. Your specification is still here. Try again.");
-      submitting.current = false;
-      setSending(false);
-    }
-  }
-  const initial = useMemo(() => getInitialFormState(), []);
-  const [form, setForm] = useState<CustomProjectFormState>(initial.form);
-  const [attachments, setAttachments] = useState<AttachmentMetadata[]>([]);
-  const [attachmentError, setAttachmentError] = useState("");
+  const account = customer.status === "signed-in" ? customer.user : null;
+  const [form, setForm] = useState<CustomProjectFormState>(() => {
+    const saved = loadCustomProjectDraft(window.localStorage)?.state;
+    const prefill = parseCustomProjectUrlPrefill(window.location.search);
+    return { ...emptyCustomProjectForm, ...prefill, ...saved };
+  });
+  const [files, setFiles] = useState<File[]>([]);
+  const [draftSave, setDraftSave] = useState<{
+    form: CustomProjectFormState;
+    saved: boolean;
+  } | null>(null);
+  const [fileError, setFileError] = useState("");
   const [errors, setErrors] = useState<CustomProjectFieldErrors>({});
-  const [phase, setPhase] = useState<RequisitionPhase>("edit");
-  const [draftSavedAt, setDraftSavedAt] = useState(initial.savedAt);
-  const [draftRestored, setDraftRestored] = useState(initial.draftRestored);
-
-  const errorBannerRef = useRef<HTMLDivElement>(null);
-  const pageTopRef = useRef<HTMLDivElement>(null);
-  const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
-  const submittedHeadingRef = useRef<HTMLHeadingElement>(null);
-  const editHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [step, setStep] = useState(() => {
+    const resume = new URLSearchParams(window.location.search).get("resume") === "review";
+    return resume && [0, 2].every((index) => !Object.keys(validateBriefStep(form, index)).length)
+      ? 3
+      : 0;
+  });
+  const [sending, setSending] = useState(false);
+  const [savedBrief, setSavedBrief] = useState(false);
+  const [referenceNumber, setReferenceNumber] = useState<string | null>(null);
+  const confirmed = referenceNumber !== null;
+  const [sendError, setSendError] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  const [pdfPending, setPdfPending] = useState(false);
+  const [pdfError, setPdfError] = useState(false);
+  const [contactEdited, setContactEdited] = useState(false);
+  const request = useRef<{ id: string; owner: string } | null>(null);
+  const submitting = useRef(false);
+  const briefBody = useRef<HTMLDivElement>(null);
+  const stageHeading = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    const previousTitle = document.title;
-    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    const previousDescription = description?.content;
+    const title = document.title;
     document.title = "Custom Engineering Project Request — LevUp Projects";
-    if (description) {
-      description.content =
-        "Submit technical specifications, deliverables, budget range and target timeline for a custom software, hardware or hybrid engineering project.";
-    }
     return () => {
-      document.title = previousTitle;
-      if (description && previousDescription) description.content = previousDescription;
+      document.title = title;
     };
   }, []);
 
-  // Persist draft locally whenever form changes during editing
   useEffect(() => {
-    if (phase === "submitted") return;
-    const hasContent =
-      form.title.trim() !== "" ||
-      form.requirements.trim() !== "" ||
-      form.expectedFunctionality.trim() !== "" ||
-      form.contactName.trim() !== "" ||
-      form.contactEmail.trim() !== "" ||
-      form.category !== "";
-    if (!hasContent) return;
+    if (savedBrief || (!form.title && !form.requirements && !form.expectedFunctionality)) return;
     const timer = window.setTimeout(() => {
-      const saved = saveCustomProjectDraft(window.localStorage, form);
-      if (saved) setDraftSavedAt(saved);
+      const saved = Boolean(saveCustomProjectDraft(window.localStorage, form));
+      setDraftSave({ form, saved });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [form, phase]);
+  }, [form, savedBrief]);
 
-  const eligibleDeliverables = useMemo(
-    () => eligibleDeliverablesFor(form.classification),
-    [form.classification],
-  );
-  const coreDeliverables = eligibleDeliverables.filter((d) => d.group === "core");
-  const optionalDeliverables = eligibleDeliverables.filter((d) => d.group === "optional");
+  useEffect(() => {
+    if (step > 0 || confirmed) focusBriefContent(stageHeading.current, briefBody.current);
+  }, [step, confirmed]);
 
-  const activeSelectedDeliverables = useMemo(() => {
-    const eligibleIds = new Set(eligibleDeliverables.map((d) => d.id));
-    return form.deliverables.filter((id) => eligibleIds.has(id));
-  }, [eligibleDeliverables, form.deliverables]);
-
-  const updateField = <K extends keyof CustomProjectFormState>(
-    key: K,
+  function updateField<K extends keyof CustomProjectFormState>(
+    field: K,
     value: CustomProjectFormState[K],
-  ) => {
-    setForm((current) => ({ ...current, [key]: value }));
+  ) {
+    setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => {
-      if (!current[key]) return current;
+      if (!current[field]) return current;
       const next = { ...current };
-      delete next[key];
+      delete next[field];
       return next;
     });
-  };
+  }
 
-  const handleClassificationChange = (nextClass: ProjectClassification) => {
-    const nextEligibleIds = new Set(eligibleDeliverablesFor(nextClass).map((d) => d.id));
-    setForm((current) => ({
-      ...current,
-      classification: nextClass,
-      deliverables: current.deliverables.filter((id) => nextEligibleIds.has(id)),
-    }));
-    setErrors((current) => {
-      if (!current.deliverables) return current;
-      const next = { ...current };
-      delete next.deliverables;
-      return next;
-    });
-  };
+  function changeDiscipline(discipline: ProjectClassification) {
+    updateField("classification", discipline);
+    setErrors({});
+  }
 
-  const toggleDeliverable = (id: string) => {
-    setForm((current) => {
-      const exists = current.deliverables.includes(id);
-      return {
-        ...current,
-        deliverables: exists
-          ? current.deliverables.filter((item) => item !== id)
-          : [...current.deliverables, id],
-      };
-    });
-    setErrors((current) => {
-      if (!current.deliverables) return current;
-      const next = { ...current };
-      delete next.deliverables;
-      return next;
-    });
-  };
-
-  const handleFilesAdded = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
-    setAttachmentError("");
-    const nextItems: AttachmentMetadata[] = [];
-    let runningCount = attachments.length;
-
-    for (const file of Array.from(fileList)) {
-      const validationMsg = validateAttachmentCandidate(file, runningCount);
-      if (validationMsg) {
-        setAttachmentError(validationMsg);
+  function addFiles(selection: FileList | null) {
+    if (!selection?.length) return;
+    const next = [...files];
+    setFileError("");
+    for (const file of selection) {
+      const problem = validateAttachmentCandidate(file, next.length);
+      if (problem) {
+        setFileError(problem);
         break;
       }
-      nextItems.push({
-        id: `${file.name}-${file.size}-${Date.now()}-${runningCount}`,
-        name: file.name,
-        sizeBytes: file.size,
-        type: file.type || "application/octet-stream",
-      });
-      runningCount += 1;
+      next.push(file);
     }
+    setFiles(next);
+  }
 
-    if (nextItems.length > 0) {
-      setAttachments((current) => [...current, ...nextItems]);
-    }
-  };
+  function moveTo(index: number) {
+    setErrors({});
+    setStep(index);
+    if (index === 0)
+      requestAnimationFrame(() => focusBriefContent(stageHeading.current, briefBody.current));
+  }
 
-  const removeAttachment = (id: string) => {
-    setAttachments((current) => current.filter((item) => item.id !== id));
-    setAttachmentError("");
-  };
-
-  const handleReviewSubmit = (event: React.FormEvent) => {
+  function advance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const validationErrors = signedIn
-      ? validateEngineeringBrief(form)
-      : validateCustomProjectForm(form);
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      window.setTimeout(() => errorBannerRef.current?.focus(), 0);
+    const current = step === 3 ? { ...form, contactName } : form;
+    const problems = validateBriefStep(current, step);
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) {
+      requestAnimationFrame(() => {
+        const firstInvalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        if (firstInvalid?.closest("details")) firstInvalid.closest("details")!.open = true;
+        firstInvalid?.focus();
+      });
       return;
     }
-    setErrors({});
-    setPhase("review");
-    pageTopRef.current?.scrollIntoView({
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      block: "start",
-    });
-    window.setTimeout(() => reviewHeadingRef.current?.focus(), 50);
-  };
+    if (step === 3) void submit(current);
+    else moveTo(step + 1);
+  }
 
-  const handleConfirmPrototype = () => {
-    if (submitting.current) return;
-    clearCustomProjectDraft(window.localStorage);
-    setDraftSavedAt("");
-    setDraftRestored(false);
-    setPhase("submitted");
-    pageTopRef.current?.scrollIntoView({
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      block: "start",
-    });
-    window.setTimeout(() => submittedHeadingRef.current?.focus(), 50);
-  };
-
-  const handleBackToEdit = () => {
-    if (submitting.current) return;
-    requestKey.current = null;
+  async function submit(current: CustomProjectFormState) {
+    if (!account || submitting.current || confirmed) return;
+    for (const index of [0, 2, 3]) {
+      const problems = validateBriefStep(current, index);
+      if (Object.keys(problems).length) {
+        setStep(index);
+        setErrors(problems);
+        requestAnimationFrame(() =>
+          formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        );
+        return;
+      }
+    }
+    request.current ??= { id: crypto.randomUUID(), owner: account.id };
+    if (request.current.owner !== account.id) {
+      setSendError("Sign back in to the account that started this request before retrying.");
+      return;
+    }
+    submitting.current = true;
+    setAttempted(true);
+    setSending(true);
     setSendError("");
-    setPhase("edit");
-    pageTopRef.current?.scrollIntoView({
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      block: "start",
-    });
-    window.setTimeout(() => editHeadingRef.current?.focus(), 50);
-  };
+    let briefExists = savedBrief;
+    try {
+      const { submitBrief, uploadBriefReferences } = await import("@/workspace/repository");
+      const reference = await submitBrief(
+        current,
+        request.current.id,
+        files.map((file) => file.name),
+      );
+      briefExists = true;
+      setSavedBrief(true);
+      clearCustomProjectDraft(window.localStorage);
+      if (files.length) await uploadBriefReferences(account.id, request.current.id, files);
+      setReferenceNumber(reference);
+    } catch {
+      setSendError(
+        briefExists
+          ? "Your brief is saved. We couldn’t confirm all reference files. Retry to finish attaching them."
+          : "We couldn’t confirm your request. Retry to check and finish the same submission.",
+      );
+    } finally {
+      setSending(false);
+      submitting.current = false;
+    }
+  }
 
-  const handleClearDraft = () => {
-    clearCustomProjectDraft(window.localStorage);
-    setForm({ ...emptyCustomProjectForm });
-    setAttachments([]);
-    setAttachmentError("");
-    setErrors({});
-    setDraftSavedAt("");
-    setDraftRestored(false);
-    setPhase("edit");
-  };
+  function signInHref() {
+    const params = new URLSearchParams(window.location.search);
+    params.set("resume", "review");
+    return authEntry("/login", "/custom-project?" + params);
+  }
 
-  const handleDownloadJson = () => {
-    const payload = buildSpecificationExport(form, attachments);
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `levup-custom-requisition-${todayIsoDate()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
+  async function exportBrief() {
+    if (pdfPending) return;
+    setPdfError(false);
+    setPdfPending(true);
+    try {
+      const { downloadBriefPdf, downloadStoredBriefPdf } =
+        await import("@/custom-project/brief-pdf");
+      if (confirmed && account && request.current) {
+        await downloadStoredBriefPdf(account.id, request.current.id, account.email);
+      } else {
+        await downloadBriefPdf({
+          ...buildWorkspaceBrief(
+            { ...form, contactName },
+            files.map((file) => file.name),
+          ),
+          contactEmail: account?.email,
+        });
+      }
+    } catch {
+      setPdfError(true);
+    } finally {
+      setPdfPending(false);
+    }
+  }
 
-  const categoryLabel =
-    categoryOptions.find((c) => c.slug === form.category)?.label || "Not selected";
-  const budgetLabel =
-    budgetRangeOptions.find((b) => b.value === form.budgetRange)?.label || "Not selected";
-  const classificationLabel =
-    classificationOptions.find((c) => c.value === form.classification)?.label ||
-    form.classification;
+  const hasHardware = form.classification !== "software";
+  const hasSoftware = form.classification !== "hardware";
+  const example = ideaExamples[form.classification] ?? ideaExamples.software;
+  const hasDraft =
+    !savedBrief && Boolean(form.title || form.requirements || form.expectedFunctionality);
+  const draftStatus =
+    draftSave?.form !== form ? "saving" : draftSave.saved ? "saved" : "unavailable";
+  const draftLabel = {
+    saving: "Saving text draft…",
+    saved: "Text draft saved on this device",
+    unavailable: "Text draft storage unavailable",
+  }[draftStatus];
+  const compactDraftLabel = {
+    saving: "Saving…",
+    saved: "Draft saved",
+    unavailable: "Save unavailable",
+  }[draftStatus];
+  const { specification } = buildWorkspaceBrief(form);
+  const details = specification.briefDetails;
+  const contactName =
+    contactEdited || form.contactName
+      ? form.contactName
+      : typeof account?.user_metadata.full_name === "string"
+        ? account.user_metadata.full_name.trim()
+        : "";
+  const reviewRows = [
+    ["Discipline", disciplines.find(({ value }) => value === form.classification)?.label],
+    ["Your idea", specification.requirements],
+    ["Problem to solve", specification.expectedFunctionality],
+    ["Intended users", details.intendedUsers],
+    ["Hardware functionality", details.hardwareFunction],
+    ["Software functionality", details.softwareFunction],
+    ["Required features", details.softwareFeatures],
+    ["Hardware requirements", specification.hardwareSpecs],
+    ["Power", details.powerRequirements],
+    ["Installation limits", details.installationLimitations],
+    ["Software requirements", specification.techStack],
+    ["Connection technology", details.communicationTechnology],
+    ["Expected timeline", timelineOptions.find(([value]) => value === form.timelineChoice)?.[1]],
+    ["Requested date", specification.targetDeliveryDate],
+    ["Project purpose", details.projectPurpose],
+    ["Budget", specification.budgetRange],
+    ["Deliverables", specification.deliverables.join(", ")],
+    ["Reference link", details.referenceUrl],
+    ["Reference files", files.map((file) => file.name).join(", ")],
+    ["Additional instructions", details.additionalInstructions],
+    ["Academic context", specification.academicContext],
+    ["Engineering guidance", form.guidance ? "Requested" : ""],
+  ];
 
-  const errorCount = Object.keys(errors).length;
+  function field(
+    key: BriefText,
+    label: string,
+    options: { placeholder?: string; multiline?: boolean; type?: string; required?: boolean } = {},
+  ) {
+    return (
+      <BriefField
+        key={key}
+        field={key}
+        label={label}
+        value={form[key]}
+        error={errors[key]}
+        onChange={updateField}
+        {...options}
+      />
+    );
+  }
+
+  function select(
+    key: BriefText,
+    label: string,
+    options: readonly (readonly [string, string])[],
+    placeholder?: string,
+  ) {
+    const required = key === "timelineChoice" || key === "projectPurpose";
+    return (
+      <div className="min-w-0">
+        <label htmlFor={"cp-" + key} className="text-sm font-semibold">
+          {label}
+          {required && (
+            <span aria-hidden="true" className="ml-1 text-volt-text">
+              *
+            </span>
+          )}
+        </label>
+        <select
+          id={"cp-" + key}
+          className={controlClass}
+          value={form[key]}
+          aria-invalid={Boolean(errors[key])}
+          aria-required={required || undefined}
+          aria-describedby={errors[key] ? "cp-" + key + "-error" : undefined}
+          onChange={(event) => updateField(key, event.target.value)}
+        >
+          {placeholder && <option value="">{placeholder}</option>}
+          {options.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {errors[key] && (
+          <p id={"cp-" + key + "-error"} className="mt-1 text-sm text-red-800">
+            {errors[key]}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div ref={pageTopRef} className="scroll-mt-24 bg-mineral pb-16">
-      {/* Header & Assembly Spine */}
-      <section className="border-b border-line bg-mineral">
-        <Container className="py-10 sm:py-12">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl">
-              <Eyebrow>Engineering Requisition</Eyebrow>
-              <h1
-                ref={editHeadingRef}
-                tabIndex={-1}
-                className="mt-3 font-display text-3xl font-semibold leading-tight tracking-[-0.02em] text-alloy outline-none sm:text-4xl"
-              >
-                Request a Custom Project
-              </h1>
-              <p className="mt-3 font-sans text-sm leading-relaxed text-muted sm:text-base">
-                Submit technical requirements for custom software, embedded, IoT, electronics or
-                hybrid engineering builds. Feasibility, timeline and pricing are confirmed by formal
-                quotation before work begins.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-2 rounded-lg border border-volt-action/30 bg-volt-tint px-3 py-2 font-mono text-xs font-medium text-volt-text">
-                <Info aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                {customer.status === "signed-in"
-                  ? "Submit your reviewed brief to your workspace"
-                  : "Local specification preview · Sign in to submit a brief"}
-              </span>
-            </div>
-          </div>
-
-          {/* The LevUp Assembly Spine — 6-Stage Custom Development Workflow */}
-          <div className="mt-8 rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-              <h2 className="font-display text-sm font-semibold text-alloy">
-                Custom Development Workflow
-              </h2>
-              <span className="font-mono text-xs text-muted tabular-nums">
-                {phase === "edit"
-                  ? "Current stage: 01 Drafting requirements"
-                  : phase === "review"
-                    ? "Current stage: 01 Reviewing requisition"
-                    : "Local specification ready for export"}
-              </span>
-            </div>
-
-            <ol className="relative mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:gap-4">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 right-6 left-6 hidden h-px bg-line lg:block"
-              />
-              {customProjectWorkflowStages.map((stage, index) => {
-                const isActive = index === 0;
-                const isPrepared = index === 0 && phase === "submitted";
-                return (
-                  <li key={stage.code} className="relative flex flex-col">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-medium tabular-nums",
-                          isPrepared
-                            ? "border-success bg-success text-white"
-                            : isActive
-                              ? "border-volt-action bg-volt-action text-white"
-                              : "border-line bg-mineral text-muted",
-                        )}
-                      >
-                        {isPrepared ? (
-                          <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
-                        ) : (
-                          stage.code
-                        )}
-                      </span>
-                      <span className="relative z-10 bg-white pr-2 font-display text-xs font-semibold text-alloy">
-                        {stage.label}
-                      </span>
-                    </div>
-                    <p className="mt-2 font-sans text-xs leading-snug text-muted">{stage.detail}</p>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </Container>
-      </section>
-
-      {/* Main Content */}
-      <Container className="mt-8">
-        {form.referenceProjectSlug && phase === "edit" && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-5 py-4 shadow-xs">
-            <div className="flex items-center gap-3">
-              <FileText
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-volt-text"
-                strokeWidth={1.75}
-              />
-              <p className="font-sans text-xs text-alloy sm:text-sm">
-                Prefilled from catalog project{" "}
-                <span className="font-mono font-medium text-volt-text">
-                  {form.referenceProjectSlug}
-                </span>
-                {form.requestKind === "change-quote" ? " (modification quotation)" : ""}.
-              </p>
-            </div>
+    <Container className="custom-development-layout grid items-start gap-5 pb-9 pt-5 sm:gap-6 sm:pt-7 lg:gap-8 xl:gap-12">
+      <div className="custom-development-intro min-w-0 overflow-hidden rounded-xl border border-alloy/15 bg-white shadow-card">
+        <div className="brief-intro-heading">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-x-2 text-sm text-mineral/75"
+          >
+            <a className="underline-offset-4 hover:underline" href={to("/")}>
+              Home
+            </a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" className="font-semibold text-mineral">
+              Custom development
+            </span>
+          </nav>
+          <h1 className="brief-page-title max-w-[17ch] font-display font-extrabold text-white">
+            Plan your custom build.
+          </h1>
+          <p className="mt-2 max-w-[35ch] text-sm leading-relaxed text-mineral/85 sm:text-base lg:mt-3">
+            Tell us what you want to build. We’ll review your brief and propose a scope and quote.
+          </p>
+        </div>
+        <div className="brief-intro-photo hidden lg:block" aria-hidden="true" />
+        <div className="brief-intro-note hidden items-start gap-3 lg:flex">
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-volt-tint text-volt-text">
+            <FileText className="size-[1.125rem]" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-sm font-extrabold text-alloy">Before you start</h2>
+            <p className="mt-1 text-sm leading-snug text-pretty text-muted">
+              A rough idea is enough. Sketches and links are optional.
+            </p>
             <a
-              href={to(`/projects/${form.referenceProjectSlug}`)}
-              className="font-sans text-xs font-medium text-volt-text hover:underline"
+              href={to(howItWorksHref)}
+              className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-volt-text underline-offset-4 hover:underline"
             >
-              View source listing
+              How LevUp projects work <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
             </a>
           </div>
-        )}
+        </div>
+      </div>
 
-        {draftRestored && phase === "edit" && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-5 py-3.5 text-xs text-muted shadow-xs">
-            <span>
-              Restored your saved local draft from this browser. Reference file attachments must be
-              re-selected if needed.
-            </span>
-            <button
-              type="button"
-              onClick={handleClearDraft}
-              className="inline-flex items-center gap-1.5 font-medium text-volt-text hover:underline"
-            >
-              <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Start fresh
-            </button>
-          </div>
-        )}
-
-        {phase === "edit" && (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-            {/* Left 8 columns: Requisition Form */}
-            <form
-              onSubmit={handleReviewSubmit}
-              noValidate
-              className="space-y-6 lg:col-span-8"
-              aria-label="Custom engineering project requisition form"
-            >
-              {errorCount > 0 && (
-                <div
-                  ref={errorBannerRef}
-                  tabIndex={-1}
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900 focus:outline-2 focus:outline-red-600"
+      <section
+        aria-labelledby="brief-heading"
+        className="custom-brief-panel min-w-0 rounded-xl border border-line bg-white text-alloy shadow-card"
+      >
+        <header className="brief-header shrink-0 border-b border-line px-3 py-1 sm:px-6">
+          <h2 id="brief-heading" className="sr-only">
+            Project brief
+          </h2>
+          <ol
+            aria-label="Request progress"
+            className="brief-progress grid grid-cols-4 gap-1 sm:gap-2"
+          >
+            {stages.map((label, index) => {
+              const complete = index < step || confirmed;
+              const current = index === step && !confirmed;
+              const content = (
+                <>
+                  <span className="brief-step-number" aria-hidden="true">
+                    {complete ? <Check className="size-3.5" /> : index + 1}
+                  </span>
+                  <span className="sr-only sm:not-sr-only">{label}</span>
+                  <span className="sm:hidden" aria-hidden="true">
+                    {compactStages[index]}
+                  </span>
+                </>
+              );
+              return (
+                <li
+                  key={label}
+                  aria-current={current ? "step" : undefined}
+                  data-complete={complete || undefined}
+                  className="brief-progress-step"
                 >
-                  <div className="flex items-start gap-2.5">
-                    <AlertCircle
-                      aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-red-700"
-                      strokeWidth={1.75}
-                    />
-                    <div>
-                      <p className="font-display text-sm font-semibold text-red-900">
-                        {errorCount} {errorCount === 1 ? "field requires" : "fields require"}{" "}
-                        attention before review
-                      </p>
-                      <ul className="mt-1.5 list-disc space-y-1 pl-4 text-red-800">
-                        {Object.values(errors).map((message) => (
-                          <li key={message}>{message}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Section 01: Scope & Classification */}
-              <SectionCard
-                code="01"
-                title="Scope & Project Classification"
-                description="Identify the project title, engineering domain and whether it involves software, hardware or both."
-              >
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <FieldLabel htmlFor="cp-title" required>
-                      Project Title
-                    </FieldLabel>
-                    <input
-                      id="cp-title"
-                      type="text"
-                      required
-                      value={form.title}
-                      onChange={(e) => updateField("title", e.target.value)}
-                      aria-invalid={Boolean(errors.title)}
-                      aria-describedby={errors.title ? "cp-title-error" : undefined}
-                      placeholder="e.g. LoRaWAN Agricultural Soil Telemetry Node & Dashboard"
-                      className={inputClass(Boolean(errors.title))}
-                    />
-                    {errors.title && <FieldError id="cp-title-error">{errors.title}</FieldError>}
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <FieldLabel htmlFor="cp-category" required>
-                      Engineering Category
-                    </FieldLabel>
-                    <select
-                      id="cp-category"
-                      required
-                      value={form.category}
-                      onChange={(e) => updateField("category", e.target.value)}
-                      aria-invalid={Boolean(errors.category)}
-                      aria-describedby={errors.category ? "cp-category-error" : undefined}
-                      className={inputClass(Boolean(errors.category))}
-                    >
-                      <option value="">Select a category</option>
-                      {categoryOptions.map((cat) => (
-                        <option key={cat.slug} value={cat.slug}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.category && (
-                      <FieldError id="cp-category-error">{errors.category}</FieldError>
-                    )}
-                  </div>
-
-                  <fieldset className="sm:col-span-2">
-                    <legend className="block text-xs font-medium text-alloy">
-                      Project Classification <span className="text-volt-text">*</span>
-                    </legend>
-                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      {classificationOptions.map((option) => {
-                        const Icon = classificationIconMap[option.value];
-                        const selected = form.classification === option.value;
-                        return (
-                          <label
-                            key={option.value}
-                            className={cn(
-                              "flex cursor-pointer flex-col rounded-lg border p-3.5 transition-colors duration-150",
-                              selected
-                                ? "border-volt-action bg-volt-tint/50"
-                                : "border-line bg-mineral/20 hover:border-alloy/30 hover:bg-white",
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              name="classification"
-                              value={option.value}
-                              checked={selected}
-                              onChange={() => handleClassificationChange(option.value)}
-                              className="sr-only"
-                            />
-                            <div className="flex items-center justify-between gap-2">
-                              <Icon
-                                aria-hidden="true"
-                                className={cn(
-                                  "h-4 w-4",
-                                  selected ? "text-volt-text" : "text-muted",
-                                )}
-                                strokeWidth={1.75}
-                              />
-                              <span
-                                className={cn(
-                                  "h-4 w-4 rounded-full border",
-                                  selected
-                                    ? "border-4 border-volt-action bg-white"
-                                    : "border-alloy/30 bg-white",
-                                )}
-                                aria-hidden="true"
-                              />
-                            </div>
-                            <span className="mt-2.5 font-display text-sm font-semibold text-alloy">
-                              {option.label}
-                            </span>
-                            <span className="mt-1 font-sans text-xs leading-snug text-muted">
-                              {option.description}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                </div>
-              </SectionCard>
-
-              {/* Section 02: Requirements & Technical Specification */}
-              <SectionCard
-                code="02"
-                title="Requirements & Technical Specification"
-                description="Detail what the system must accomplish, key functional behaviors and any required stack or hardware constraints."
-              >
-                <div className="space-y-5">
-                  <div>
-                    <FieldLabel htmlFor="cp-requirements" required>
-                      Detailed Requirements &amp; Problem Statement
-                    </FieldLabel>
-                    <textarea
-                      id="cp-requirements"
-                      rows={4}
-                      required
-                      value={form.requirements}
-                      onChange={(e) => updateField("requirements", e.target.value)}
-                      aria-invalid={Boolean(errors.requirements)}
-                      aria-describedby={
-                        errors.requirements ? "cp-requirements-error" : "cp-requirements-help"
-                      }
-                      placeholder="Describe the engineering problem, operating environment, inputs, outputs and constraints..."
-                      className={textareaClass(Boolean(errors.requirements))}
-                    />
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      {errors.requirements ? (
-                        <FieldError id="cp-requirements-error">{errors.requirements}</FieldError>
-                      ) : (
-                        <p id="cp-requirements-help" className="text-[0.6875rem] text-muted">
-                          Minimum 30 characters so engineers can evaluate technical feasibility.
-                        </p>
-                      )}
-                      <span className="shrink-0 whitespace-nowrap font-mono text-[0.6875rem] text-muted tabular-nums">
-                        {form.requirements.trim().length} chars
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <FieldLabel htmlFor="cp-functionality" required>
-                      Expected Functionality &amp; Verification Criteria
-                    </FieldLabel>
-                    <textarea
-                      id="cp-functionality"
-                      rows={3}
-                      required
-                      value={form.expectedFunctionality}
-                      onChange={(e) => updateField("expectedFunctionality", e.target.value)}
-                      aria-invalid={Boolean(errors.expectedFunctionality)}
-                      aria-describedby={
-                        errors.expectedFunctionality ? "cp-functionality-error" : undefined
-                      }
-                      placeholder="List key features, user roles, accuracy targets, interfaces or demo scenarios required..."
-                      className={textareaClass(Boolean(errors.expectedFunctionality))}
-                    />
-                    {errors.expectedFunctionality && (
-                      <FieldError id="cp-functionality-error">
-                        {errors.expectedFunctionality}
-                      </FieldError>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <div>
-                      <FieldLabel htmlFor="cp-stack">
-                        Preferred Technologies / Languages (Optional)
-                      </FieldLabel>
-                      <input
-                        id="cp-stack"
-                        type="text"
-                        value={form.techStack}
-                        onChange={(e) => updateField("techStack", e.target.value)}
-                        placeholder="e.g. Python, React, PostgreSQL, TensorFlow, ESP-IDF"
-                        className={inputClass(false)}
-                      />
-                    </div>
-
-                    <div>
-                      <FieldLabel htmlFor="cp-context">
-                        Academic / Research Context (Optional)
-                      </FieldLabel>
-                      <input
-                        id="cp-context"
-                        type="text"
-                        value={form.academicContext}
-                        onChange={(e) => updateField("academicContext", e.target.value)}
-                        placeholder="e.g. Final year capstone, IEEE paper, robotics competition"
-                        className={inputClass(false)}
-                      />
-                    </div>
-                  </div>
-
-                  {form.classification !== "software" && (
-                    <div className="rounded-lg border border-line bg-mineral/40 p-4">
-                      <FieldLabel htmlFor="cp-hardware-specs">
-                        Hardware Specifications, Components &amp; Constraints (Optional)
-                      </FieldLabel>
-                      <textarea
-                        id="cp-hardware-specs"
-                        rows={3}
-                        value={form.hardwareSpecs}
-                        onChange={(e) => updateField("hardwareSpecs", e.target.value)}
-                        placeholder="Microcontroller preferences (ESP32, STM32, Arduino, Raspberry Pi), sensors, power supply, enclosure or PCB dimensions..."
-                        className={textareaClass(false)}
-                      />
-                      <p className="mt-1.5 text-[0.6875rem] text-muted">
-                        Leave blank if you want LevUp engineers to recommend components and prepare
-                        a BOM during feasibility review.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </SectionCard>
-
-              {/* Section 03: Deliverables, Budget & Target Date */}
-              <SectionCard
-                code="03"
-                title="Deliverables, Budget Range & Target Date"
-                description="Choose required deliverables for your classification and indicate your target schedule."
-              >
-                <div className="space-y-6">
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <div>
-                      <FieldLabel htmlFor="cp-budget" required>
-                        Estimated Budget Range
-                      </FieldLabel>
-                      <select
-                        id="cp-budget"
-                        required
-                        value={form.budgetRange}
-                        onChange={(e) => updateField("budgetRange", e.target.value)}
-                        aria-invalid={Boolean(errors.budgetRange)}
-                        aria-describedby={errors.budgetRange ? "cp-budget-error" : undefined}
-                        className={inputClass(Boolean(errors.budgetRange))}
-                      >
-                        <option value="">Select budget range</option>
-                        {budgetRangeOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                      {errors.budgetRange && (
-                        <FieldError id="cp-budget-error">{errors.budgetRange}</FieldError>
-                      )}
-                    </div>
-
-                    <div>
-                      <FieldLabel htmlFor="cp-date" required>
-                        Target Delivery Date
-                      </FieldLabel>
-                      <input
-                        id="cp-date"
-                        type="date"
-                        required
-                        min={todayIsoDate()}
-                        value={form.targetDeliveryDate}
-                        onChange={(e) => updateField("targetDeliveryDate", e.target.value)}
-                        aria-invalid={Boolean(errors.targetDeliveryDate)}
-                        aria-describedby={errors.targetDeliveryDate ? "cp-date-error" : undefined}
-                        className={inputClass(Boolean(errors.targetDeliveryDate))}
-                      />
-                      {errors.targetDeliveryDate && (
-                        <FieldError id="cp-date-error">{errors.targetDeliveryDate}</FieldError>
-                      )}
-                    </div>
-                  </div>
-
-                  <fieldset>
-                    <legend className="block text-xs font-medium text-alloy">
-                      Core &amp; Optional Deliverables <span className="text-volt-text">*</span>
-                    </legend>
-                    <p className="mt-1 text-[0.6875rem] text-muted">
-                      Available options adjust to your {classificationLabel.toLowerCase()}{" "}
-                      classification. Hardware items like BOM and schematics are never required for
-                      software-only builds.
-                    </p>
-
-                    <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <p className="font-mono text-[0.6875rem] font-medium text-muted">
-                          Core engineering deliverables
-                        </p>
-                        <div className="mt-2 space-y-2">
-                          {coreDeliverables.map((item) => (
-                            <DeliverableCheckbox
-                              key={item.id}
-                              label={item.label}
-                              checked={activeSelectedDeliverables.includes(item.id)}
-                              onChange={() => toggleDeliverable(item.id)}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <p className="font-mono text-[0.6875rem] font-medium text-muted">
-                          Optional documentation &amp; add-ons
-                        </p>
-                        <div className="mt-2 space-y-2">
-                          {optionalDeliverables.map((item) => (
-                            <DeliverableCheckbox
-                              key={item.id}
-                              label={item.label}
-                              checked={activeSelectedDeliverables.includes(item.id)}
-                              onChange={() => toggleDeliverable(item.id)}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    {errors.deliverables && (
-                      <FieldError id="cp-deliverables-error">{errors.deliverables}</FieldError>
-                    )}
-                  </fieldset>
-                </div>
-              </SectionCard>
-
-              {/* Section 04: Reference Files & Contact Information */}
-              <SectionCard
-                code="04"
-                title={signedIn ? "Reference files" : "Reference Files & Contact Information"}
-                description={
-                  signedIn
-                    ? "Files are staged on this device for your own export. Your account identifies the brief you submit."
-                    : "Stage optional reference files and add the contact details you want on your local specification."
-                }
-              >
-                <div className="space-y-6">
-                  {/* Attachments */}
-                  <div>
-                    <FieldLabel htmlFor="cp-attachments">
-                      Reference Files &amp; Attachments (Optional · up to {MAX_ATTACHMENTS} files,
-                      10 MB each)
-                    </FieldLabel>
-                    <div className="mt-1.5 rounded-lg border border-dashed border-alloy/30 bg-mineral/30 p-4">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2.5 text-xs text-muted">
-                          <Paperclip
-                            aria-hidden="true"
-                            className="h-4 w-4 shrink-0 text-muted"
-                            strokeWidth={1.75}
-                          />
-                          <span>
-                            Supported: {ACCEPTED_ATTACHMENT_EXTENSIONS.join(", ")} (staged locally
-                            in prototype mode)
-                          </span>
-                        </div>
-                        <label className="inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border border-alloy/25 bg-white px-3.5 py-2 font-display text-xs font-semibold text-alloy shadow-xs transition-colors duration-150 hover:bg-mineral">
-                          Select Files
-                          <input
-                            id="cp-attachments"
-                            type="file"
-                            multiple
-                            accept={ACCEPTED_ATTACHMENT_EXTENSIONS.join(",")}
-                            onChange={(e) => {
-                              handleFilesAdded(e.target.files);
-                              e.target.value = "";
-                            }}
-                            className="sr-only"
-                          />
-                        </label>
-                      </div>
-
-                      {attachmentError && (
-                        <FieldError id="cp-attachments-error">{attachmentError}</FieldError>
-                      )}
-
-                      {attachments.length > 0 && (
-                        <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white">
-                          {attachments.map((file) => (
-                            <li
-                              key={file.id}
-                              className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate font-medium text-alloy">{file.name}</p>
-                                <p className="font-mono text-[0.6875rem] text-muted tabular-nums">
-                                  {formatFileSize(file.sizeBytes)}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => removeAttachment(file.id)}
-                                aria-label={`Remove ${file.name}`}
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-red-50 hover:text-red-700"
-                              >
-                                <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Contact fields belong to the guest export. The authenticated brief uses its owner. */}
-                  {!signedIn && (
-                    <div className="grid grid-cols-1 gap-5 border-t border-line pt-5 sm:grid-cols-2">
-                      <div>
-                        <FieldLabel htmlFor="cp-name" required>
-                          Full Name
-                        </FieldLabel>
-                        <input
-                          id="cp-name"
-                          type="text"
-                          required
-                          value={form.contactName}
-                          onChange={(e) => updateField("contactName", e.target.value)}
-                          aria-invalid={Boolean(errors.contactName)}
-                          aria-describedby={errors.contactName ? "cp-name-error" : undefined}
-                          placeholder="Your full name"
-                          className={inputClass(Boolean(errors.contactName))}
-                        />
-                        {errors.contactName && (
-                          <FieldError id="cp-name-error">{errors.contactName}</FieldError>
-                        )}
-                      </div>
-
-                      <div>
-                        <FieldLabel htmlFor="cp-email" required>
-                          Email Address
-                        </FieldLabel>
-                        <input
-                          id="cp-email"
-                          type="email"
-                          required
-                          value={form.contactEmail}
-                          onChange={(e) => updateField("contactEmail", e.target.value)}
-                          aria-invalid={Boolean(errors.contactEmail)}
-                          aria-describedby={errors.contactEmail ? "cp-email-error" : undefined}
-                          placeholder="you@institution.edu"
-                          className={inputClass(Boolean(errors.contactEmail))}
-                        />
-                        {errors.contactEmail && (
-                          <FieldError id="cp-email-error">{errors.contactEmail}</FieldError>
-                        )}
-                      </div>
-
-                      <div>
-                        <FieldLabel htmlFor="cp-phone" required>
-                          Phone / WhatsApp Number
-                        </FieldLabel>
-                        <input
-                          id="cp-phone"
-                          type="tel"
-                          required
-                          value={form.contactPhone}
-                          onChange={(e) => updateField("contactPhone", e.target.value)}
-                          aria-invalid={Boolean(errors.contactPhone)}
-                          aria-describedby={errors.contactPhone ? "cp-phone-error" : undefined}
-                          placeholder="10-digit mobile number"
-                          className={inputClass(Boolean(errors.contactPhone))}
-                        />
-                        {errors.contactPhone && (
-                          <FieldError id="cp-phone-error">{errors.contactPhone}</FieldError>
-                        )}
-                      </div>
-
-                      <div>
-                        <FieldLabel htmlFor="cp-institution">
-                          College / Organization (Optional)
-                        </FieldLabel>
-                        <input
-                          id="cp-institution"
-                          type="text"
-                          value={form.institution}
-                          onChange={(e) => updateField("institution", e.target.value)}
-                          placeholder="Institution or company name"
-                          className={inputClass(false)}
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <FieldLabel htmlFor="cp-account-ref">
-                          Existing LevUp Account Email or Previous Order Reference (Optional)
-                        </FieldLabel>
-                        <input
-                          id="cp-account-ref"
-                          type="text"
-                          value={form.accountReference}
-                          onChange={(e) => updateField("accountReference", e.target.value)}
-                          placeholder="Account email or order reference"
-                          className={inputClass(false)}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </SectionCard>
-
-              {/* Form Footer Actions */}
-              <div className="flex flex-col gap-3 rounded-xl border border-line bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-                  {draftSavedAt ? (
-                    <span className="font-mono text-[0.6875rem] text-muted">
-                      Draft saved locally in this browser
-                    </span>
-                  ) : (
-                    <span>Drafts save automatically on this device while editing.</span>
-                  )}
-                  {draftSavedAt && (
+                  {complete && !attempted && !confirmed ? (
                     <button
                       type="button"
-                      onClick={handleClearDraft}
-                      className="font-medium text-volt-text hover:underline"
+                      aria-label={`Edit ${label.toLowerCase()}`}
+                      className="brief-step-label hover:bg-mineral"
+                      onClick={() => moveTo(index)}
                     >
-                      Clear draft
+                      {content}
                     </button>
+                  ) : (
+                    <span className="brief-step-label">{content}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </header>
+        <div
+          ref={briefBody}
+          role="region"
+          aria-label="Project brief fields"
+          tabIndex={0}
+          className="custom-brief-body min-h-0 min-w-0 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-text sm:px-6"
+        >
+          <form
+            id="custom-brief-form"
+            ref={formRef}
+            noValidate
+            onSubmit={advance}
+            className="space-y-4"
+            aria-label="Project requirements"
+          >
+            <div key={confirmed ? "confirmed" : step} className="brief-stage space-y-4">
+              <div className="flex flex-col items-start justify-between gap-2 sm:flex-row">
+                <div className="min-w-0 space-y-1">
+                  <h3
+                    ref={stageHeading}
+                    tabIndex={-1}
+                    className="scroll-mt-16 font-display text-lg font-extrabold tracking-tight sm:text-xl"
+                  >
+                    {confirmed
+                      ? "Request received"
+                      : [
+                          "Tell us about your idea",
+                          "Project requirements",
+                          "Project planning",
+                          "Contact & review",
+                        ][step]}
+                  </h3>
+                  {!confirmed && (
+                    <p className="text-sm leading-relaxed text-muted">{stageDescriptions[step]}</p>
                   )}
                 </div>
-
-                <Button type="submit" variant="primary" size="lg" className="w-full sm:w-auto">
-                  Review Requisition
-                  <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                </Button>
-              </div>
-            </form>
-
-            {/* Right 4 columns: Live Requisition Summary & Honest Scope Guardrails */}
-            <aside className="space-y-5 lg:sticky lg:top-24 lg:col-span-4">
-              <div className="rounded-xl border border-line bg-white p-6 shadow-card">
-                <h2 className="font-display text-base font-semibold text-alloy">
-                  Requisition Summary
-                </h2>
-                <dl className="mt-4 space-y-3 border-t border-line pt-4 text-xs">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted">Classification</dt>
-                    <dd className="text-right font-medium text-alloy">{classificationLabel}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted">Category</dt>
-                    <dd className="text-right font-medium text-alloy">{categoryLabel}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted">Budget Range</dt>
-                    <dd className="text-right font-medium text-alloy">{budgetLabel}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted">Target Date</dt>
-                    <dd className="font-mono text-right font-medium text-alloy tabular-nums">
-                      {form.targetDeliveryDate || "Not set"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted">Deliverables Selected</dt>
-                    <dd className="font-mono text-right font-medium text-alloy tabular-nums">
-                      {activeSelectedDeliverables.length}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-muted">Staged Reference Files</dt>
-                    <dd className="font-mono text-right font-medium text-alloy tabular-nums">
-                      {attachments.length} / {MAX_ATTACHMENTS}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-5 rounded-lg border border-line bg-mineral/50 p-3.5 text-xs leading-relaxed text-muted">
-                  <p className="font-display text-xs font-semibold text-alloy">
-                    Quotation &amp; Payment Policy
-                  </p>
-                  <p className="mt-1">
-                    No payment is collected on this page. Custom builds are reviewed for engineering
-                    feasibility first and scoped via a formal quotation before acceptance.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-line bg-alloy p-6 text-white shadow-card">
-                <p className="font-mono text-xs text-volt">Need a ready-made baseline?</p>
-                <h3 className="mt-1.5 font-display text-base font-semibold">
-                  Explore Existing Projects
-                </h3>
-                <p className="mt-2 font-sans text-xs leading-relaxed text-muted-on-alloy">
-                  If a published catalog project already matches most of your requirements, open its
-                  specification page to request a targeted modification quote.
-                </p>
-                <div className="mt-4">
-                  <ButtonLink href={to("/projects")} variant="primary" size="md" className="w-full">
-                    Browse Project Catalog
-                    <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                  </ButtonLink>
-                </div>
-              </div>
-            </aside>
-          </div>
-        )}
-
-        {phase === "review" && (
-          <div className="mx-auto max-w-4xl">
-            <div className="rounded-xl border border-line bg-white p-6 shadow-card sm:p-8">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
-                <div>
-                  <span className="font-mono text-xs font-medium text-volt-text">
-                    Pre-submission review
-                  </span>
-                  <h2
-                    ref={reviewHeadingRef}
-                    tabIndex={-1}
-                    className="mt-1 font-display text-2xl font-semibold text-alloy outline-none"
+                {step === 3 && (!attempted || confirmed) && (
+                  <Button
+                    variant="outline"
+                    disabled={pdfPending}
+                    size="md"
+                    className="min-h-11 shrink-0 px-3"
+                    onClick={() => void exportBrief()}
                   >
-                    Review Your Engineering Requisition
-                  </h2>
-                  <p className="mt-1 text-xs text-muted sm:text-sm">
-                    Verify all specifications, deliverables and contact information before
-                    confirming.
-                  </p>
-                </div>
-                <Button type="button" variant="outline" size="md" onClick={handleBackToEdit}>
-                  <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                  Edit Specification
-                </Button>
+                    <Download className="size-4 shrink-0" aria-hidden="true" />
+                    {pdfPending
+                      ? "Preparing PDF..."
+                      : confirmed
+                        ? "Download brief PDF"
+                        : "Download draft PDF"}
+                  </Button>
+                )}
               </div>
-
-              <div className="mt-6 space-y-6 text-sm">
-                <dl className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-mineral/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <SummaryItem label="Classification" value={classificationLabel} />
-                  <SummaryItem label="Category" value={categoryLabel} />
-                  <SummaryItem label="Budget Range" value={budgetLabel} />
-                  <SummaryItem label="Target Delivery Date" value={form.targetDeliveryDate} mono />
-                </dl>
-
-                <div>
-                  <h3 className="font-display text-sm font-semibold text-alloy">Project Title</h3>
-                  <p className="mt-1 text-sm text-alloy">{form.title}</p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div>
-                    <h3 className="font-display text-sm font-semibold text-alloy">
-                      Detailed Requirements
-                    </h3>
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted sm:text-sm">
-                      {form.requirements}
-                    </p>
-                  </div>
-                  <div>
-                    <h3 className="font-display text-sm font-semibold text-alloy">
-                      Expected Functionality
-                    </h3>
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted sm:text-sm">
-                      {form.expectedFunctionality}
-                    </p>
-                  </div>
-                </div>
-
-                {(form.techStack.trim() ||
-                  form.academicContext.trim() ||
-                  (form.classification !== "software" && form.hardwareSpecs.trim())) && (
-                  <div className="grid grid-cols-1 gap-4 border-t border-line pt-5 sm:grid-cols-2">
-                    {form.techStack.trim() && (
-                      <SummaryItem label="Preferred Technologies" value={form.techStack} />
+              {step === 3 && pdfError && (
+                <p className="text-sm text-red-800" role="alert">
+                  Could not download the PDF. Try again.
+                </p>
+              )}
+              {step === 0 && (
+                <>
+                  <fieldset>
+                    <legend className="text-sm font-semibold">Project discipline</legend>
+                    <div className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
+                      {disciplines.map(({ value, label, icon: Icon }) => (
+                        <label
+                          key={value}
+                          className={cn(
+                            "brief-discipline relative grid min-h-16 min-w-0 cursor-pointer content-start gap-1 rounded-lg border px-2 py-2 text-xs font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-volt-text sm:px-3 sm:text-sm",
+                            form.classification === value
+                              ? "border-volt-text bg-volt-tint text-alloy"
+                              : "border-line bg-white text-alloy hover:border-alloy/35 hover:bg-mineral/60",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="discipline"
+                            value={value}
+                            checked={form.classification === value}
+                            onChange={() => changeDiscipline(value)}
+                            className="absolute inset-0 size-full cursor-pointer opacity-0"
+                          />
+                          <span className="flex items-center justify-between gap-1">
+                            <Icon className="size-4 shrink-0" aria-hidden="true" />
+                            {form.classification === value && (
+                              <Check
+                                className="size-3.5 shrink-0 text-copper-ink"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </span>
+                          <span>
+                            {label}
+                            {value === "hybrid" && (
+                              <small className="sr-only text-xs font-normal text-muted sm:not-sr-only sm:block">
+                                {" "}
+                                (Hardware + Software)
+                              </small>
+                            )}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {field("title", "Project title", {
+                    placeholder: example.title,
+                    required: true,
+                  })}
+                  {field("requirements", "What do you want to build?", {
+                    multiline: true,
+                    required: true,
+                    placeholder: example.build,
+                  })}
+                  {field("expectedFunctionality", "What problem should it solve?", {
+                    multiline: true,
+                    required: true,
+                    placeholder: example.problem,
+                  })}
+                  <details className="brief-disclosure">
+                    <summary className="brief-disclosure-heading">
+                      Intended users or reference link (optional)
+                      <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+                    </summary>
+                    <div className="brief-optional-fields space-y-3 px-3 pb-3">
+                      {field("intendedUsers", "Who will use it?")}
+                      {field("referenceUrl", "Reference link", {
+                        type: "url",
+                        placeholder: "https://example.com",
+                      })}
+                    </div>
+                  </details>
+                </>
+              )}
+              {step === 1 && (
+                <>
+                  {hasHardware &&
+                    field("hardwareFunction", "What should the hardware do?", {
+                      multiline: true,
+                      placeholder: hasSoftware
+                        ? "Read soil moisture and control the pump."
+                        : "Detect dry soil and sound an alarm.",
+                    })}
+                  {hasSoftware &&
+                    field("softwareFunction", "What should the software do?", {
+                      multiline: true,
+                      placeholder: hasHardware
+                        ? "Show sensor readings and pump status."
+                        : "Track borrowed tools, returns, and overdue items.",
+                    })}
+                  {hasHardware &&
+                    hasSoftware &&
+                    field("communication", "How should the hardware and software work together?", {
+                      multiline: true,
+                      placeholder: "Send sensor readings to a dashboard.",
+                    })}
+                  {hasSoftware &&
+                    select(
+                      "platform",
+                      "Preferred platform (optional)",
+                      [
+                        ["not-sure", "Not sure"],
+                        ["web", "Web"],
+                        ["mobile", "Mobile"],
+                        ["desktop", "Desktop"],
+                      ],
+                      "Choose a platform",
                     )}
-                    {form.academicContext.trim() && (
-                      <SummaryItem
-                        label="Academic / Research Context"
-                        value={form.academicContext}
-                      />
+                  <details className="brief-disclosure">
+                    <summary className="brief-disclosure-heading">
+                      Technical preferences (optional)
+                      <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+                    </summary>
+                    <div className="brief-optional-fields px-3 pb-3">
+                      <p className="mb-3 text-sm text-muted">
+                        Add any parts, size limits, tools or connections you already know about.
+                      </p>
+                      {hasSoftware && (
+                        <details className="mb-3 text-sm text-muted">
+                          <summary className="min-h-9 cursor-pointer content-center font-medium">
+                            What is an integration?
+                          </summary>
+                          <p>
+                            An integration connects your project to another service, such as a
+                            database, payment provider or messaging app.
+                          </p>
+                        </details>
+                      )}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {hasHardware &&
+                          hardwareFields.map(([key, label, placeholder]) =>
+                            field(key, label, { placeholder }),
+                          )}
+                        {hasSoftware &&
+                          softwareFields.map(([key, label, placeholder]) =>
+                            field(key, label, { placeholder }),
+                          )}
+                        {hasSoftware &&
+                          field("softwareFeatures", "Required features (optional)", {
+                            placeholder: "Reports, login, export or notifications",
+                          })}
+                        {hasHardware &&
+                          hasSoftware &&
+                          field("communicationTechnology", "Preferred connection", {
+                            placeholder: "Bluetooth, Wi-Fi or USB",
+                          })}
+                      </div>
+                    </div>
+                  </details>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-mineral/60 px-3 py-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={form.guidance}
+                      onChange={(event) => updateField("guidance", event.target.checked)}
+                      className="size-4 shrink-0 accent-alloy"
+                    />
+                    <span>Not sure - let the engineering team recommend.</span>
+                  </label>
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {select(
+                      "timelineChoice",
+                      "Expected timeline",
+                      timelineOptions,
+                      "Select a timeline",
                     )}
-                    {form.classification !== "software" && form.hardwareSpecs.trim() && (
-                      <div className="sm:col-span-2">
-                        <SummaryItem label="Hardware Specifications" value={form.hardwareSpecs} />
+                    {select(
+                      "projectPurpose",
+                      "Project purpose",
+                      purposeOptions.map((value) => [value, value] as const),
+                      "Select a purpose",
+                    )}
+                    {form.timelineChoice === "specific-date" && (
+                      <div className="min-w-0">
+                        <label htmlFor="cp-date" className="text-sm font-semibold">
+                          Preferred date
+                          <span aria-hidden="true" className="ml-1 text-volt-text">
+                            *
+                          </span>
+                        </label>
+                        <input
+                          id="cp-date"
+                          type="date"
+                          min={todayIsoDate()}
+                          value={form.targetDeliveryDate}
+                          onChange={(event) =>
+                            updateField("targetDeliveryDate", event.target.value)
+                          }
+                          className={controlClass}
+                          aria-invalid={Boolean(errors.targetDeliveryDate)}
+                          aria-required="true"
+                          aria-describedby={errors.targetDeliveryDate ? "cp-date-error" : undefined}
+                        />
+                        {errors.targetDeliveryDate && (
+                          <p id="cp-date-error" className="mt-1 text-sm text-red-800">
+                            {errors.targetDeliveryDate}
+                          </p>
+                        )}
                       </div>
                     )}
+                    {select(
+                      "budgetRange",
+                      "Budget (optional)",
+                      budgetRangeOptions.map(
+                        ({ value, label }) =>
+                          [
+                            value,
+                            value === "estimate-requested" ? "Need a quotation" : label,
+                          ] as const,
+                      ),
+                    )}
                   </div>
-                )}
-
-                <div className="border-t border-line pt-5">
-                  <h3 className="font-display text-sm font-semibold text-alloy">
-                    Requested Deliverables ({activeSelectedDeliverables.length})
-                  </h3>
-                  <ul className="mt-2.5 flex flex-wrap gap-2">
-                    {deliverableOptions
-                      .filter((d) => activeSelectedDeliverables.includes(d.id))
-                      .map((d) => (
-                        <li
-                          key={d.id}
-                          className="rounded-md border border-line bg-mineral px-3 py-1 text-xs font-medium text-alloy"
+                  <fieldset className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
+                    <legend className="mb-2 text-sm font-semibold">Deliverables (optional)</legend>
+                    {eligibleDeliverablesFor(form.classification).map(({ id, label }) => (
+                      <label
+                        key={id}
+                        className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-mineral has-checked:bg-volt-tint"
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-alloy"
+                          checked={form.deliverables.includes(id)}
+                          onChange={(event) =>
+                            updateField(
+                              "deliverables",
+                              event.target.checked
+                                ? [...form.deliverables, id]
+                                : form.deliverables.filter((value) => value !== id),
+                            )
+                          }
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {field("additionalInstructions", "Additional instructions (optional)", {
+                    multiline: true,
+                  })}
+                  <div>
+                    <div className="brief-upload">
+                      <input
+                        id="cp-files"
+                        type="file"
+                        multiple
+                        accept={ACCEPTED_ATTACHMENT_EXTENSIONS.join(",")}
+                        aria-describedby="cp-files-hint"
+                        aria-labelledby="cp-files-label"
+                        className="sr-only"
+                        onChange={(event) => {
+                          addFiles(event.target.files);
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                      <label
+                        htmlFor="cp-files"
+                        className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3"
+                      >
+                        <span className="flex min-w-0 flex-1 items-start gap-2">
+                          <Paperclip
+                            size={16}
+                            className="mt-0.5 shrink-0 text-copper-ink"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <span id="cp-files-label" className="block text-sm font-semibold">
+                              Reference files (optional)
+                            </span>
+                            <span id="cp-files-hint" className="mt-0.5 block text-xs text-muted">
+                              PDF, PNG, JPEG, TXT or CSV. Up to five files, 10 MB each.
+                            </span>
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-alloy"
                         >
-                          {d.label}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-
-                {attachments.length > 0 && (
-                  <div className="border-t border-line pt-5">
-                    <h3 className="font-display text-sm font-semibold text-alloy">
-                      Staged Reference Files ({attachments.length})
-                    </h3>
-                    <ul className="mt-2 space-y-1.5 text-xs text-muted">
-                      {attachments.map((file) => (
-                        <li key={file.id} className="font-mono">
-                          {file.name} ({formatFileSize(file.sizeBytes)})
-                        </li>
-                      ))}
-                    </ul>
+                          Choose files
+                        </span>
+                      </label>
+                    </div>
+                    {fileError && (
+                      <p role="alert" className="mt-1 text-sm text-red-800">
+                        {fileError}
+                      </p>
+                    )}
+                    {files.length > 0 && (
+                      <ul className="mt-2 space-y-1.5">
+                        {files.map((file, index) => (
+                          <li
+                            key={index}
+                            className="flex items-center justify-between gap-3 rounded-md bg-mineral px-2 text-sm"
+                          >
+                            <span className="min-w-0 wrap-anywhere">
+                              {file.name}{" "}
+                              <small className="text-muted">{formatFileSize(file.size)}</small>
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={"Remove " + file.name}
+                              className="grid size-11 shrink-0 place-items-center"
+                              onClick={() => {
+                                setFiles(files.filter((_, slot) => slot !== index));
+                                setFileError("");
+                              }}
+                            >
+                              <X size={16} aria-hidden="true" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                )}
-
-                {!signedIn && (
-                  <div className="border-t border-line pt-5">
-                    <h3 className="font-display text-sm font-semibold text-alloy">
-                      Contact &amp; Account Details
-                    </h3>
-                    <dl className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <SummaryItem label="Name" value={form.contactName} />
-                      <SummaryItem label="Email" value={form.contactEmail} />
-                      <SummaryItem label="Phone" value={form.contactPhone} mono />
-                      {form.institution.trim() && (
-                        <SummaryItem label="Institution" value={form.institution} />
-                      )}
-                      {form.accountReference.trim() && (
-                        <SummaryItem label="Account Reference" value={form.accountReference} />
-                      )}
-                    </dl>
-                  </div>
-                )}
-
-                {signedIn && (
-                  <section className="rounded-md border border-line bg-white p-5">
-                    <h3 className="font-display text-lg font-semibold">Submit to your workspace</h3>
-                    <p className="mt-2 max-w-prose text-sm text-muted">
-                      Send the project requirements, budget, delivery date and selected deliverables
-                      for review. Your verified account identifies the request. Reference files stay
-                      on this device.
+                </>
+              )}
+              {step === 3 &&
+                (confirmed ? (
+                  <div className="space-y-4">
+                    <p className="flex items-start gap-3 rounded-lg border border-line bg-mineral/60 p-3 text-sm leading-relaxed">
+                      <Check className="mt-0.5 size-5 shrink-0 text-alloy" aria-hidden="true" />
+                      We received your brief{files.length ? " and reference files" : ""}. We will
+                      review your requirements before preparing a quotation.
                     </p>
-                    <Button
-                      variant="ink"
-                      disabled={sending}
-                      className="mt-3"
-                      onClick={() => void submitToWorkspace()}
-                    >
-                      {sending ? "Submitting…" : "Submit engineering brief"}
-                    </Button>
+                    <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2.5 text-sm">
+                      <span>Request reference</span>
+                      <strong className="font-mono text-copper-ink">
+                        LU-REQ-{referenceNumber}
+                      </strong>
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {account ? (
+                      <fieldset disabled={attempted} className="grid gap-3">
+                        <div className="rounded-lg border border-line bg-mineral/60 p-3 text-sm wrap-anywhere">
+                          <span className="block text-xs text-muted">Account email</span>
+                          <strong>{account.email}</strong>
+                        </div>
+                        <BriefField
+                          field="contactName"
+                          label="Contact name"
+                          value={contactName}
+                          placeholder="Your name"
+                          required
+                          error={errors.contactName}
+                          onChange={(key, value) => {
+                            setContactEdited(true);
+                            updateField(key, value);
+                          }}
+                        />
+                        {field("contactPhone", "Contact number (optional)", { type: "tel" })}
+                      </fieldset>
+                    ) : (
+                      <div className="rounded-lg border border-line bg-mineral/60 p-3 text-sm">
+                        <p className="font-semibold">Sign in to send your brief</p>
+                        <p className="mt-1 leading-relaxed text-muted">
+                          Your text draft stays on this device. Add reference files again after
+                          signing in.
+                        </p>
+                      </div>
+                    )}
+                    <details open className="brief-disclosure">
+                      <summary className="brief-disclosure-heading">
+                        <span className="min-w-0 wrap-anywhere">Review {form.title}</span>
+                        <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+                      </summary>
+                      <dl className="divide-y divide-line px-3 pb-2">
+                        {reviewRows.map(
+                          ([label, value]) =>
+                            value && (
+                              <div
+                                key={label}
+                                className="grid gap-1 py-2 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]"
+                              >
+                                <dt className="font-semibold">{label}</dt>
+                                <dd className="wrap-anywhere whitespace-pre-line text-muted">
+                                  {value}
+                                </dd>
+                              </div>
+                            ),
+                        )}
+                      </dl>
+                    </details>
+                    <p className="text-sm text-muted">
+                      We will review feasibility, timing and cost before we send a quotation.
+                    </p>
                     {sendError && (
-                      <p role="alert" className="form-error">
+                      <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-900">
                         {sendError}
                       </p>
                     )}
-                  </section>
-                )}
-                <div className="rounded-lg border border-volt-action/30 bg-volt-tint/60 p-4 text-xs leading-relaxed text-alloy">
-                  <p className="font-display font-semibold text-volt-text">
-                    Local specification export
-                  </p>
-                  <p className="mt-1">
-                    Confirming below completes this interactive frontend requisition preview and
-                    prepares an exportable specification file. This local export includes your
-                    contact details. It does not submit the brief or upload files.
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
-                  <Button type="button" variant="outline" size="lg" onClick={handleBackToEdit}>
-                    Back to Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    onClick={handleConfirmPrototype}
-                  >
-                    Prepare local export
-                    <Check aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                  </Button>
-                </div>
-              </div>
+                    {savedBrief && sendError && (
+                      <a
+                        className="text-sm font-semibold text-volt-text underline"
+                        href={to("/dashboard/custom-requests")}
+                      >
+                        Open saved request
+                      </a>
+                    )}
+                  </>
+                ))}
             </div>
-          </div>
-        )}
-
-        {phase === "submitted" && (
-          <div className="mx-auto max-w-2xl">
-            <div className="rounded-xl border border-line bg-white p-6 shadow-card sm:p-8">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-volt-tint text-volt-text">
-                <FileText aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
-              </div>
-
-              <span className="mt-4 block font-mono text-xs font-medium text-volt-text">
-                Frontend prototype confirmation · Not sent to server
-              </span>
-              <h2
-                ref={submittedHeadingRef}
-                tabIndex={-1}
-                className="mt-1.5 font-display text-2xl font-semibold text-alloy outline-none"
-              >
-                Requisition Specification Prepared
-              </h2>
-              <p className="mt-2 font-sans text-sm leading-relaxed text-muted">
-                Your custom engineering specification for{" "}
-                <strong className="font-medium text-alloy">{form.title}</strong> passed all
-                validation. You can download the specification as a file. This export stays on your
-                device.
-              </p>
-
-              <dl className="mt-6 grid grid-cols-1 gap-4 rounded-lg border border-line bg-mineral/40 p-4 text-xs sm:grid-cols-2">
-                <SummaryItem label="Classification" value={classificationLabel} />
-                <SummaryItem label="Category" value={categoryLabel} />
-                <SummaryItem label="Budget Range" value={budgetLabel} />
-                <SummaryItem label="Target Delivery Date" value={form.targetDeliveryDate} mono />
-                {form.contactEmail && (
-                  <SummaryItem label="Contact Email" value={form.contactEmail} />
-                )}
-                <SummaryItem
-                  label="Deliverables"
-                  value={`${activeSelectedDeliverables.length} selected`}
-                  mono
-                />
-              </dl>
-
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button type="button" variant="primary" size="lg" onClick={handleDownloadJson}>
-                  <Download aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                  Download Specification (.json)
-                </Button>
-                <Button type="button" variant="outline" size="lg" onClick={handleClearDraft}>
-                  Prepare Another Request
-                </Button>
-              </div>
-
-              <div className="mt-6 border-t border-line pt-5 text-xs text-muted">
-                <a href={to("/projects")} className="font-medium text-volt-text hover:underline">
-                  Return to Project Catalog
-                </a>
-              </div>
-            </div>
-          </div>
-        )}
-      </Container>
-    </div>
-  );
-}
-
-function SectionCard({
-  code,
-  title,
-  description,
-  children,
-}: {
-  code: string;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
-      <div className="border-b border-line pb-4">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-sm bg-mineral px-1.5 font-mono text-xs font-medium text-muted tabular-nums">
-            {code}
-          </span>
-          <h2 className="font-display text-base font-semibold text-alloy sm:text-lg">{title}</h2>
+          </form>
         </div>
-        <p className="mt-1.5 font-sans text-xs leading-relaxed text-muted">{description}</p>
-      </div>
-      <div className="mt-5">{children}</div>
-    </section>
-  );
-}
-
-function FieldLabel({
-  htmlFor,
-  required = false,
-  children,
-}: {
-  htmlFor: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <label htmlFor={htmlFor} className="block text-xs font-medium text-alloy">
-      {children}
-      {required && <span className="ml-0.5 text-volt-text">*</span>}
-    </label>
-  );
-}
-
-function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <p id={id} className="mt-1.5 text-xs font-medium text-red-700">
-      {children}
-    </p>
-  );
-}
-
-function DeliverableCheckbox({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: () => void;
-}) {
-  return (
-    <label
-      className={cn(
-        "flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition-colors duration-150",
-        checked
-          ? "border-volt-action/50 bg-volt-tint/40 text-alloy"
-          : "border-line bg-white text-alloy hover:bg-mineral/40",
-      )}
-    >
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onChange}
-        className="mt-0.5 h-4 w-4 rounded-xs accent-volt-action"
-      />
-      <span className="font-medium leading-snug">{label}</span>
-    </label>
-  );
-}
-
-function SummaryItem({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div>
-      <dt className="text-[0.6875rem] text-muted">{label}</dt>
-      <dd className={cn("mt-0.5 text-xs font-medium text-alloy", mono && "font-mono tabular-nums")}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function inputClass(hasError: boolean) {
-  return cn(
-    "mt-1.5 h-11 w-full rounded-lg border bg-mineral/20 px-3.5 font-sans text-sm text-alloy placeholder:text-muted/80 transition-colors duration-150 focus:bg-white focus:outline-none",
-    hasError
-      ? "border-red-400 focus:border-red-600"
-      : "border-line hover:border-alloy/30 focus:border-volt-action",
-  );
-}
-
-function textareaClass(hasError: boolean) {
-  return cn(
-    "mt-1.5 w-full rounded-lg border bg-mineral/20 px-3.5 py-2.5 font-sans text-sm text-alloy placeholder:text-muted/80 transition-colors duration-150 focus:bg-white focus:outline-none",
-    hasError
-      ? "border-red-400 focus:border-red-600"
-      : "border-line hover:border-alloy/30 focus:border-volt-action",
+        <footer className="brief-footer flex shrink-0 items-center justify-between gap-1.5 border-t border-line px-2 py-1 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+            {!attempted && step > 0 && (
+              <Button
+                variant="ghost"
+                className="shrink-0 gap-1 px-1.5 text-sm sm:gap-2 sm:px-2"
+                onClick={() => moveTo(step - 1)}
+              >
+                <ArrowLeft className="size-3.5 sm:size-4" aria-hidden="true" /> Back
+              </Button>
+            )}
+            {hasDraft && (
+              <p
+                role="status"
+                className="flex min-w-0 items-center gap-1 text-xs leading-tight text-muted"
+              >
+                {draftStatus === "saved" && (
+                  <Check
+                    className="hidden size-3.5 shrink-0 text-success sm:block"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="sr-only sm:not-sr-only">{draftLabel}</span>
+                <span className="sm:hidden" aria-hidden="true">
+                  {compactDraftLabel}
+                </span>
+              </p>
+            )}
+          </div>
+          <div className="ml-auto shrink-0">
+            {confirmed ? (
+              <ButtonLink
+                href={to("/dashboard/custom-requests")}
+                className="px-2.5 text-sm sm:px-4"
+              >
+                View my custom requests
+              </ButtonLink>
+            ) : step < 3 ? (
+              <Button form="custom-brief-form" type="submit" className="px-2.5 text-sm sm:px-4">
+                Continue <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            ) : account ? (
+              <Button
+                form="custom-brief-form"
+                type="submit"
+                disabled={sending}
+                className="px-2.5 text-sm sm:px-4"
+              >
+                {sending ? "Submitting..." : sendError ? "Retry submission" : "Submit request"}
+              </Button>
+            ) : (
+              <>
+                <ButtonLink
+                  href={signInHref()}
+                  onClick={() => saveCustomProjectDraft(window.localStorage, form)}
+                  className="px-2.5 text-sm sm:px-4"
+                >
+                  Sign in to submit
+                </ButtonLink>
+              </>
+            )}
+          </div>
+        </footer>
+      </section>
+    </Container>
   );
 }

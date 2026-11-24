@@ -9,4 +9,10 @@ Sign In and Create Account use the same Google button. The Firebase popup obtain
 3. Set `VITE_FIREBASE_API_KEY` to the Firebase web app's public API key in the frontend build environment. The Supabase URL and publishable key are also required. Rebuild after changing Vite environment variables.
 4. From the deployed origin, open a protected route while signed out, continue with Google and choose a test account. Confirm the return to that route, reload the account page and sign out. Also test cancellation and the Create Account entry point. Existing email/password users should verify access to their original profile and orders.
 
+## Verify the provider before testing the popup
+
+Open the configured project's public auth settings using the Supabase publishable key. The response at `/auth/v1/settings` must include `external.google: true`. The app disables the Google button when the project explicitly reports the provider as disabled. A successful Firebase popup still needs the Google ID token audience to match the Supabase Google configuration.
+
+For localhost, use the same hostname configured in Firebase Authorized domains. Firebase treats `localhost` and `127.0.0.1` as different hosts. Keep OAuth client secrets in the provider dashboard.
+
 [Firebase Google authentication](https://firebase.google.com/docs/auth/web/google-signin) · [Supabase Google provider](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)

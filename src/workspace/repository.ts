@@ -9,7 +9,11 @@ import type {
   Reply,
 } from "./model";
 import type { CustomProjectFormState } from "@/custom-project/custom-project-state";
-import { buildSpecificationExport } from "@/custom-project/custom-project-state";
+import {
+  buildWorkspaceBrief,
+  referenceFileType,
+  validateAttachmentCandidate,
+} from "@/custom-project/custom-project-state";
 const profileColumns =
   "id,full_name,display_name,phone_number,college_name,degree_branch,account_class,qualification,study_year,graduation_year,technical_interests,technology_interests,project_domains,preferred_categories,default_address_id";
 const addressColumns = "id,recipient,phone,line1,line2,landmark,city,region,pin,country";
@@ -119,21 +123,60 @@ export async function loadRequests(owner: string): Promise<CustomerRequest[]> {
       .order("created_at", { ascending: false }),
   );
 }
-export async function submitBrief(form: CustomProjectFormState, id: string) {
-  const { project } = buildSpecificationExport(form, []);
-  const { title, category, stagedReferenceFiles, ...specification } = project;
-  void stagedReferenceFiles;
+export async function submitBrief(
+  form: CustomProjectFormState,
+  id: string,
+  referenceFiles: string[] = [],
+) {
+  const brief = buildWorkspaceBrief(form, referenceFiles);
   const result = await getSupabaseClient()
     .from("customer_requests")
-    .insert({ id, title, category, specification })
-    .select("id")
+    .insert({ id, ...brief })
+    .select("id, reference_number")
     .single();
-  if (result.error?.code === "23505")
-    return data(
-      await getSupabaseClient().from("customer_requests").select("id").eq("id", id).single(),
-    );
-  return data(result);
+  const stored = data(
+    result.error?.code === "23505"
+      ? await getSupabaseClient()
+          .from("customer_requests")
+          .select("id, reference_number")
+          .eq("id", id)
+          .single()
+      : result,
+  );
+  const reference = String(stored?.reference_number ?? "");
+  if (!/^[1-9][0-9]*$/.test(reference)) throw new Error("Request reference unavailable.");
+  return reference;
 }
+type StoredRequestBrief = Pick<CustomerRequest, "title" | "category" | "status" | "created_at"> & {
+  specification: unknown;
+  reference_number: number | string | null;
+};
+
+export async function loadRequestBrief(owner: string, id: string) {
+  return data<StoredRequestBrief>(
+    await getSupabaseClient()
+      .from("customer_requests")
+      .select("title,category,specification,reference_number,status,created_at")
+      .eq("id", id)
+      .eq("user_id", owner)
+      .single<StoredRequestBrief>(),
+  );
+}
+
+export async function uploadBriefReferences(owner: string, requestId: string, files: File[]) {
+  const bucket = getSupabaseClient().storage.from("custom-project-references");
+  for (const [index, file] of files.entries()) {
+    const problem = validateAttachmentCandidate(file, index);
+    if (problem) throw new Error(problem);
+    const { error } = await bucket.upload(owner + "/" + requestId + "/" + (index + 1), file, {
+      contentType: referenceFileType(file.name),
+      metadata: { originalName: file.name },
+      upsert: true,
+    });
+    if (error) throw new Error("Reference upload could not be confirmed.");
+  }
+}
+
 export async function loadTickets(owner: string): Promise<Ticket[]> {
   return data(
     await getSupabaseClient()

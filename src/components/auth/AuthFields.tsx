@@ -31,7 +31,7 @@ export function AuthField({
   return (
     <div className="auth-field">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <label htmlFor={name} className="block text-xs font-semibold text-alloy">
+        <label htmlFor={name} className="block text-sm font-semibold text-alloy">
           {label}
         </label>
         {labelAction}
@@ -53,10 +53,10 @@ export function AuthField({
           aria-invalid={error ? true : undefined}
           aria-describedby={description || undefined}
           className={cn(
-            "min-h-10 sm:min-h-10.5 w-full rounded-md border bg-white px-3 py-1.5 text-sm text-alloy transition-colors focus:border-volt-text focus:outline-2 focus:outline-offset-1 focus:outline-volt-text",
+            "min-h-11 w-full rounded-md border bg-white px-3 py-1.5 text-base text-alloy transition-colors focus:border-volt-text focus:outline-2 focus:outline-offset-1 focus:outline-volt-text",
             error ? "border-red-700 bg-red-50/20" : "border-alloy/25 hover:border-alloy/40",
             Icon && "ps-9.5",
-            password && "pe-9.5",
+            password && "pe-11",
           )}
         />
         {password && (
@@ -64,7 +64,7 @@ export function AuthField({
             type="button"
             aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
             aria-controls={name}
-            className="nav-icon-control absolute inset-y-0.5 end-0.5 size-9 hover:bg-mineral"
+            className="nav-icon-control absolute inset-y-0 end-0 h-full w-11 hover:bg-mineral"
             onClick={() => setVisible((value) => !value)}
           >
             {visible ? (

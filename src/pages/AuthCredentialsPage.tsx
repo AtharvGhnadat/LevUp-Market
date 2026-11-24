@@ -1,10 +1,11 @@
 import {
+  checkGoogleProvider,
   googleSignInConfigured,
   googleErrorMessage,
   signInWithGoogle,
 } from "@/auth/google-sign-in";
-import { ArrowRight, LockKeyhole, Mail, UserRound } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
 import { GoogleIcon } from "@/components/brand/GoogleIcon";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthField, AuthNotice } from "@/components/auth/AuthFields";
@@ -57,7 +58,21 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
   const { state } = useAuth();
   const [googlePending, setGooglePending] = useState(false);
   const configured = isSupabaseConfigured();
+  const [googleProvider, setGoogleProvider] = useState<"enabled" | "disabled" | "unknown">(
+    "unknown",
+  );
+  useEffect(() => {
+    if (!configured || !googleSignInConfigured) return;
+    const controller = new AbortController();
+    void checkGoogleProvider(controller.signal).then((status) => {
+      if (!controller.signal.aborted) setGoogleProvider(status);
+    });
+    return () => controller.abort();
+  }, [configured]);
+  const googleDisabled = googleProvider === "disabled";
+
   const [error, setError] = useState("");
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [emailSentTo, setEmailSentTo] = useState("");
   const [resendPending, setResendPending] = useState(false);
   const [resendNotice, setResendNotice] = useState("");
@@ -121,6 +136,7 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
             password: values.password,
           });
           if (failure) {
+            setNeedsConfirmation(failure.code === "email_not_confirmed");
             setError(
               authErrorMessage(
                 failure,
@@ -129,7 +145,9 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
             );
             return;
           }
-          if (!data.session || !data.user?.email_confirmed_at) {
+          if (!data.session || !data.user?.email_confirmed_at || data.user.is_anonymous) {
+            if (data.session) await auth.signOut({ scope: "local" });
+            setNeedsConfirmation(true);
             setError(
               "Confirm your email before signing in. Check your inbox for the confirmation link.",
             );
@@ -146,8 +164,9 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
   );
 
   async function continueWithGoogle() {
-    if (pending || googlePending) return;
+    if (pending || googlePending || googleDisabled) return;
     setError("");
+    setNeedsConfirmation(false);
     setGooglePending(true);
     try {
       await signInWithGoogle();
@@ -190,6 +209,7 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
   if (emailSentTo) {
     return (
       <AuthLayout
+        mode="signup"
         title="Check your inbox"
         description="Follow the email confirmation link to finish setting up your account."
         guide={{
@@ -211,16 +231,10 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
             <AuthNotice>{resendNotice}</AuthNotice>
           </div>
         )}
-        <div className="mt-5 flex flex-wrap items-center gap-4">
+        <div className="mt-5">
           <Button variant="outline" onClick={() => void resend()} disabled={resendPending}>
             {resendPending ? "Sending…" : "Resend confirmation"}
           </Button>
-          <a
-            href={authEntry("/login", destination)}
-            className="min-h-11 content-center text-sm font-medium text-volt-text underline underline-offset-3"
-          >
-            Back to Sign In
-          </a>
         </div>
       </AuthLayout>
     );
@@ -229,11 +243,13 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
   return (
     <AuthLayout
       mode={mode}
-      title={signup ? "Create Account" : "Welcome back"}
+      alternate={{
+        href: authEntry(signup ? "/login" : "/signup", destination),
+        label: signup ? "Sign in" : "Create Account",
+      }}
+      title={signup ? "Create Account" : "Sign in"}
       description={
-        signup
-          ? "Set up your LevUp Projects account to get started."
-          : "Sign in to your LevUp account."
+        signup ? "Set up your LevUp Projects account." : "Continue to your LevUp Projects account."
       }
     >
       {state.status === "loading" ? (
@@ -252,26 +268,33 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
         <form
           onSubmit={(event) => {
             setError("");
+            setNeedsConfirmation(false);
             if (googlePending) event.preventDefault();
             else void onSubmit(event);
           }}
           noValidate
           aria-busy={pending || googlePending}
-          className={signup ? "registration-form" : undefined}
+          className={signup ? "credential-form auth-signup-form" : "credential-form"}
         >
           {googleSignInConfigured && (
             <>
               <button
                 type="button"
-                disabled={!configured || pending || googlePending}
+                disabled={!configured || pending || googlePending || googleDisabled}
+                aria-describedby={googleDisabled ? "google-availability" : undefined}
                 onClick={() => void continueWithGoogle()}
-                className="auth-google-btn flex min-h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-alloy/20 bg-white px-4 text-xs font-semibold text-alloy shadow-2xs transition-colors duration-150 hover:border-alloy/35 hover:bg-mineral/40 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-alloy bg-white px-4 text-sm font-semibold text-alloy transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <GoogleIcon className="size-4 shrink-0" />
                 <span>{googlePending ? "Connecting to Google…" : "Continue with Google"}</span>
               </button>
+              {googleDisabled && (
+                <p id="google-availability" className="text-sm text-muted">
+                  Google sign-in is not enabled here. Continue with email.
+                </p>
+              )}
               <div className="auth-divider my-1.5">
-                <span>or continue with email</span>
+                <span>or use email</span>
               </div>
             </>
           )}
@@ -285,6 +308,14 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
             <AuthNotice>Password updated. Sign in with your new password.</AuthNotice>
           )}
           {error && <AuthNotice error>{error}</AuthNotice>}
+          {!signup && needsConfirmation && (
+            <a
+              className="text-sm font-medium text-volt-text underline underline-offset-3"
+              href={to("/resend-confirmation")}
+            >
+              Resend confirmation email
+            </a>
+          )}
           {Object.values(errors).some(Boolean) && (
             <AuthNotice error>Check the highlighted fields and try again.</AuthNotice>
           )}
@@ -292,8 +323,6 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
             <AuthField
               name="name"
               label="Full name"
-              icon={UserRound}
-              placeholder="Enter your full name"
               autoComplete="name"
               required
               error={errors.name}
@@ -302,9 +331,8 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
           <AuthField
             name="email"
             label="Email address"
-            icon={Mail}
             defaultValue={savedEmail}
-            placeholder="Enter your email address"
+            placeholder={signup ? undefined : "Enter your email address"}
             autoComplete="email"
             type="email"
             required
@@ -313,35 +341,24 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
           <AuthField
             name="password"
             label="Password"
-            labelAction={
-              !signup && (
-                <a
-                  href={to("/forgot-password")}
-                  className="inline-flex min-h-11 items-center text-xs font-medium text-volt-text underline-offset-3 hover:underline sm:text-sm"
-                >
-                  Forgot password?
-                </a>
-              )
-            }
             type="password"
-            icon={LockKeyhole}
-            placeholder={signup ? "Create a password" : "Enter your password"}
+            placeholder={signup ? undefined : "Enter your password"}
             autoComplete={signup ? "new-password" : "current-password"}
             required
             hint={signup ? passwordHint : undefined}
             error={errors.password}
           />
           {signup ? (
-            <AuthField
-              name="confirmation"
-              label="Confirm password"
-              type="password"
-              icon={LockKeyhole}
-              placeholder="Confirm your password"
-              autoComplete="new-password"
-              required
-              error={errors.confirmation}
-            />
+            <>
+              <AuthField
+                name="confirmation"
+                label="Confirm password"
+                type="password"
+                autoComplete="new-password"
+                required
+                error={errors.confirmation}
+              />
+            </>
           ) : (
             <div className="auth-options">
               <label>
@@ -355,12 +372,18 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
                 />
                 Remember my email
               </label>
+              <a
+                className="auth-text-link inline-flex min-h-11 items-center"
+                href={to("/forgot-password")}
+              >
+                Forgot password?
+              </a>
             </div>
           )}
           <Button
             type="submit"
-            variant="primary"
-            className="auth-submit w-full"
+            variant="ink"
+            className="auth-submit w-full sm:h-12 sm:text-base"
             disabled={pending || googlePending || !configured}
           >
             {pending
@@ -372,14 +395,25 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
                 : "Sign In"}
             <ArrowRight size={16} aria-hidden="true" />
           </Button>
-          <div className="auth-divider">
-            <span>
-              {signup ? "Already have an account?" : "New to LevUp?"}{" "}
-              <a href={authEntry(signup ? "/login" : "/signup", destination)}>
-                {signup ? "Sign In" : "Create an account"}
+          {signup && (
+            <p className="text-center text-[0.72rem] text-muted">
+              By creating an account, you agree to our{" "}
+              <a
+                href={to("/terms")}
+                className="font-medium text-volt-text underline underline-offset-2 hover:underline"
+              >
+                Terms
+              </a>{" "}
+              and{" "}
+              <a
+                href={to("/privacy")}
+                className="font-medium text-volt-text underline underline-offset-2 hover:underline"
+              >
+                Privacy Policy
               </a>
-            </span>
-          </div>
+              .
+            </p>
+          )}
         </form>
       )}
     </AuthLayout>

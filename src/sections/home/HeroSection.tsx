@@ -1,129 +1,154 @@
-import { ArrowRight, Code2, Cpu, FileText, Layers, Settings, ShieldCheck } from "lucide-react";
-import { ButtonLink } from "@/components/ui/Button";
+import { Search } from "lucide-react";
+import { useState } from "react";
 import { Container } from "@/components/ui/Container";
-import { unsplash } from "@/lib/image";
 import { to } from "@/lib/routes";
 
-const HERO_IMAGE = "photo-1779309487417-6b44e5f4b036";
+const categoryLinks = [
+  {
+    label: "Electronics & IoT",
+    href: "/projects?category=iot-electronics",
+  },
+  {
+    label: "Software & AI",
+    href: "/projects?category=software-development,artificial-intelligence-ml",
+  },
+  {
+    label: "Embedded Systems",
+    href: "/projects?category=embedded-systems",
+  },
+  {
+    label: "Robotics",
+    href: "/projects?category=robotics",
+  },
+];
 
 export function HeroSection() {
+  const [query, setQuery] = useState("");
+
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = query.trim();
+    if (trimmed) {
+      window.location.href = to(`/projects?q=${encodeURIComponent(trimmed)}`);
+    } else {
+      window.location.href = to("/projects");
+    }
+  }
+
   return (
     <section
       aria-labelledby="hero-title"
-      className="relative overflow-hidden bg-mineral pt-4 pb-8 sm:pt-6 sm:pb-10 lg:pt-8 lg:pb-12"
+      className="relative border-b border-alloy/15 bg-mineral pt-7 pb-7 sm:pt-9 sm:pb-9 lg:pt-11 lg:pb-10"
     >
       <Container>
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-8">
-          {/* Left Column: Heading, Copy, Perks & CTAs */}
-          <div className="lg:col-span-6 xl:col-span-6">
-            <div className="flex items-center gap-2">
-              <span className="h-0.5 w-6 bg-volt-action" aria-hidden="true" />
-              <span className="font-mono text-xs font-medium tracking-wide text-muted">
-                Engineering Projects Marketplace
-              </span>
-            </div>
-
-            <h1
-              id="hero-title"
-              className="mt-3.5 font-display text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-alloy sm:text-5xl lg:text-[3.35rem]"
-            >
-              Academic Projects <br />
-              Built, Delivered <br />
-              and <span className="text-volt-text">Supported.</span>
-            </h1>
-
-            <p className="mt-4 max-w-[480px] font-sans text-sm leading-relaxed text-muted sm:text-base">
-              Find ready-to-use projects or get a custom solution for your academic, research or
-              competition needs — with documentation, source code and expert support.
-            </p>
-
-            {/* 3 Value bullets */}
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-alloy sm:text-sm">
-              <div className="flex items-center gap-2">
-                <Code2
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-muted"
-                  strokeWidth={1.75}
-                />
-                <span>Source Code &amp; Documentation</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Settings
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-muted"
-                  strokeWidth={1.75}
-                />
-                <span>Working Implementation</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-muted"
-                  strokeWidth={1.75}
-                />
-                <span>Revisions &amp; Support</span>
-              </div>
-            </div>
-
-            {/* CTAs */}
-            <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-              <ButtonLink
-                href={to("/projects")}
-                variant="primary"
-                size="lg"
-                className="w-full sm:w-auto px-6"
-              >
-                Explore Projects
-                <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              </ButtonLink>
-              <ButtonLink
-                href={to("/custom-project")}
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto border-alloy/25 bg-white/80 px-5 text-alloy hover:bg-white"
-              >
-                <FileText aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                Request Custom Project
-              </ButtonLink>
-            </div>
+        <div className="mx-auto flex max-w-4xl flex-col items-center">
+          {/* Eyebrow with flanking technical hairlines */}
+          <div className="flex w-full items-center justify-center gap-2 sm:gap-6">
+            <span
+              className="h-px w-6 flex-1 max-w-[60px] bg-alloy/25 sm:w-12 sm:max-w-[140px]"
+              aria-hidden="true"
+            />
+            <span className="shrink-0 font-mono text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-alloy/90 sm:text-xs sm:tracking-[0.2em]">
+              LEVUP PROJECTS <span className="mx-1 font-normal text-alloy/40">/</span> ENGINEERING
+              MARKETPLACE
+            </span>
+            <span
+              className="h-px w-6 flex-1 max-w-[60px] bg-alloy/25 sm:w-12 sm:max-w-[140px]"
+              aria-hidden="true"
+            />
           </div>
 
-          {/* Right Column: Workshop/Project Photography Showcase */}
-          <div className="relative lg:col-span-6 xl:col-span-6">
-            <div className="relative mx-auto aspect-[16/11] w-full max-w-[620px] overflow-hidden rounded-2xl border border-line bg-mineral shadow-card lg:aspect-[16/11]">
-              <img
-                src={unsplash(HERO_IMAGE, 1200)}
-                alt="Assembled robotic project with microcontroller and yellow drive wheels on an engineering workbench"
-                loading="eager"
-                decoding="async"
-                className="h-full w-full object-cover object-center"
+          {/* Main Hero Headline */}
+          <h1
+            id="hero-title"
+            className="mt-4 text-center font-display text-3xl font-bold leading-[1.08] tracking-[-0.035em] text-alloy sm:mt-5 sm:text-5xl sm:leading-[1.06] md:text-[3.85rem] lg:text-[4.25rem]"
+          >
+            Ideas become projects.
+            <br />
+            Projects become <span className="text-[#DE5D28]">progress.</span>
+          </h1>
+
+          {/* Subheading Copy */}
+          <p className="mx-auto mt-3 max-w-xl text-center font-sans text-xs leading-relaxed text-muted sm:mt-4 sm:text-sm lg:text-[0.9375rem]">
+            Discover ready-made engineering projects or commission a custom build—designed for
+            learning, research and real-world applications.
+          </p>
+
+          {/* Call-to-Action Buttons */}
+          <div className="mt-5 flex w-full flex-col items-center justify-center gap-2.5 sm:mt-6 sm:w-auto sm:flex-row sm:gap-3.5">
+            <a
+              href={to("/projects")}
+              className="inline-flex w-full items-center justify-center rounded-md bg-[#DE5D28] px-6 py-2.5 font-display text-xs font-semibold tracking-tight text-white shadow-xs transition-colors duration-150 hover:bg-[#C94E1B] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DE5D28] sm:w-auto sm:px-7 sm:py-3 sm:text-sm"
+            >
+              Explore Projects
+            </a>
+            <a
+              href={to("/custom-project")}
+              className="inline-flex w-full items-center justify-center rounded-md border border-alloy/80 bg-white/70 px-5 py-2.5 font-display text-xs font-semibold tracking-tight text-alloy transition-colors duration-150 hover:border-alloy hover:bg-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alloy sm:w-auto sm:bg-transparent sm:px-6 sm:py-3 sm:text-sm"
+            >
+              Request Custom Development
+            </a>
+          </div>
+
+          {/* Search Box */}
+          <form
+            onSubmit={handleSearch}
+            role="search"
+            aria-label="Search projects"
+            className="mt-6 flex w-full max-w-3xl items-center overflow-hidden rounded-md border border-alloy/70 bg-white shadow-xs focus-within:border-alloy focus-within:ring-2 focus-within:ring-[#DE5D28]/25 sm:mt-7"
+          >
+            <div className="flex flex-1 items-center pl-3 sm:pl-4">
+              <Search
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-alloy/60 sm:h-4.5 sm:w-4.5"
+                strokeWidth={1.85}
               />
-
-              {/* Domain Callouts — nested 8px radius inside 16px frame */}
-              <div className="pointer-events-none absolute inset-0 p-4 sm:p-6">
-                {/* Hardware Projects */}
-                <div className="absolute top-4 right-4 flex items-center gap-2 rounded-lg border border-line bg-white/95 px-3 py-2 shadow-xs backdrop-blur-xs sm:top-6 sm:right-6">
-                  <Cpu aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                  <span className="font-sans text-xs font-medium text-alloy">
-                    Hardware Projects
-                  </span>
-                </div>
-
-                {/* Software Projects */}
-                <div className="absolute top-1/2 right-4 -translate-y-1/2 flex items-center gap-2 rounded-lg border border-line bg-white/95 px-3 py-2 shadow-xs backdrop-blur-xs sm:right-6">
-                  <Code2 aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                  <span className="font-sans text-xs font-medium text-alloy">
-                    Software Projects
-                  </span>
-                </div>
-
-                {/* Hybrid Solutions */}
-                <div className="absolute right-4 bottom-4 flex items-center gap-2 rounded-lg border border-line bg-white/95 px-3 py-2 shadow-xs backdrop-blur-xs sm:right-6 sm:bottom-6">
-                  <Layers aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                  <span className="font-sans text-xs font-medium text-alloy">Hybrid Solutions</span>
-                </div>
-              </div>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search projects, technologies or applications"
+                aria-label="Search projects, technologies or applications"
+                className="w-full bg-transparent px-2.5 py-2.5 font-sans text-xs text-alloy placeholder:text-muted/75 focus:outline-none sm:px-3 sm:py-3 sm:text-sm md:text-[0.875rem]"
+              />
             </div>
+            <button
+              type="submit"
+              className="shrink-0 bg-alloy px-4 py-2.5 font-display text-xs font-semibold tracking-wide text-white transition-colors duration-150 hover:bg-alloy-soft focus-visible:outline-none sm:px-6 sm:py-3 sm:text-xs"
+            >
+              Search projects
+            </button>
+          </form>
+
+          {/* Category Navigation Strip */}
+          <div className="mt-7 w-full border-t border-alloy/25 pt-1.5 sm:mt-8 sm:pt-2">
+            <nav aria-label="Quick category navigation">
+              <ul className="grid grid-cols-2 sm:grid-cols-4">
+                {categoryLinks.map((item, index) => (
+                  <li
+                    key={item.label}
+                    className={`flex items-center justify-center ${
+                      index % 2 === 0 ? "border-r border-alloy/20" : ""
+                    } ${index < 2 ? "border-b border-alloy/20 sm:border-b-0" : ""} ${
+                      index === 1 ? "sm:border-r sm:border-alloy/20" : ""
+                    } ${index === 2 ? "sm:border-r sm:border-alloy/20" : ""}`}
+                  >
+                    <a
+                      href={to(item.href)}
+                      className="group flex w-full items-center justify-center gap-1.5 py-2.5 px-2 font-display text-xs font-semibold text-alloy transition-colors duration-150 hover:text-[#DE5D28] sm:gap-2 sm:px-3 sm:text-xs md:text-sm"
+                    >
+                      <span>{item.label}</span>
+                      <span
+                        aria-hidden="true"
+                        className="text-alloy/50 transition-transform duration-150 group-hover:translate-x-1 group-hover:text-[#DE5D28]"
+                      >
+                        →
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           </div>
         </div>
       </Container>

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
+import { setRecoveryAccount } from "./auth-navigation";
 import { to } from "@/lib/routes";
 
 type Mode = "confirmation" | "recovery";
-type LinkState = { status: "checking" | "invalid" } | { status: "ready"; userId: string };
+type LinkState =
+  { status: "checking" | "invalid" } | { status: "ready"; userId: string; accessToken: string };
 
 async function verifyLink(code: string, mode: Mode): Promise<LinkState> {
   if (!code || code.length > 2048) return { status: "invalid" };
@@ -32,7 +34,12 @@ async function verifyLink(code: string, mode: Mode): Promise<LinkState> {
       await auth.signOut({ scope: "local" });
       return { status: "invalid" };
     }
-    return { status: "ready", userId: verified.data.user.id };
+    if (mode === "recovery") setRecoveryAccount(verified.data.user.id);
+    return {
+      status: "ready",
+      userId: verified.data.user.id,
+      accessToken: data.session.access_token,
+    };
   } catch {
     return { status: "invalid" };
   }

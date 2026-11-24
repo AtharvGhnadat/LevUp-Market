@@ -10,7 +10,13 @@ export async function migrateTestDatabase(db: PGlite) {
   await db.exec(`create role authenticated; create role anon; create role service_role bypassrls;
  create schema auth; grant usage on schema auth to authenticated,anon,service_role;
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
- create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');`);
+ create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');
+ create schema storage;
+ create table storage.buckets(id text primary key,name text not null,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+ create table storage.objects(bucket_id text not null,name text not null,primary key(bucket_id,name));
+ alter table storage.objects enable row level security;
+ grant usage on schema storage to authenticated,anon;
+ grant select,insert,update on storage.objects to authenticated;`);
   const directory = resolve("supabase/migrations");
   for (const file of readdirSync(directory)
     .filter((file) => file.endsWith(".sql"))

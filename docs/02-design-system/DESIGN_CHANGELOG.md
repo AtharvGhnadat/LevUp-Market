@@ -7,6 +7,34 @@
 
 ## History
 
+### [2026-11-24] About page purchase guidance
+
+The page opens with a catalog action and a labeled rover illustration. The ready-made and custom paths share one comparison section, and a compact package checklist explains files, hardware, delivery, and support. Phone layouts stack each section in reading order. The shared navigation, custom project banner, and footer remain part of the route.
+
+### [2026-11-23] Custom Development brief
+
+One heading and a short explanation of the quote process lead to the four-step brief. On desktop, the form’s scroll area keeps progress and actions visible. Mobile layouts bring the discipline picker and first question higher on the page and use document scrolling.
+
+The brief has distinct current and completed steps, direct editing of completed steps, required-field indicators, local draft-save feedback, and clearer file and review controls. Short reactions on focus, selection, and step changes follow the reduced-motion preference.
+
+Progress and actions now fit in single-row bars. The progress row uses short visual labels on phones with full accessible names, and PDF download sits in the review or receipt content.
+
+### [2026-11-23] Project catalog and purchase discovery
+
+The desktop catalog uses independently scrolling filter and result panes with fixed search, sorting, and pagination controls. The mobile layout uses page scrolling, a sticky filter and sort row, and a filter drawer. Category and delivery show matching counts, and selected filters can be cleared from the results toolbar.
+
+The card image and title open the project, while the primary action leads to packages, a quote request, or project details as appropriate. Cards show a key deliverable and delivery format. The return link restores the catalog position after browsing a project. Card hover, filtering transitions, and sitewide scrolling respect reduced-motion preferences.
+
+Project-specific images can be supplied as slug-named files in `src/assets/catalog/`. Category images and local preview illustrations remain labeled. The local catalog uses sample prices and a test-order receipt with separate checkout.
+
+### Shared storefront and workspace footer
+
+The Alloy footer opens with the approved brand mark and a drawing-scale rule. Six illustrated catalog links lead directly to filtered engineering disciplines. Explore and Support share the directory, with policy links on the copyright line. The catalog stacks above both link groups on phones.
+
+### About page engineering drawing
+
+The About page pairs a custom exploded sensor-node drawing with two routes into the marketplace: catalog projects and custom briefs. The diagram, its labels and the two route symbols are drawn in SVG and scale with the page.
+
 ### [2026-11-19] Sign In and Create Account reference update
 
 The welcome panel now pairs a Manrope heading and curved Volt underline with three reasons to use the customer workspace. A warm white form card sits on the right at desktop widths and comes first on mobile. Both forms keep visible labels, password visibility controls and inline validation. Sign-in can remember an email address on this device. The primary action, icon fields and secondary account link are consistent across both pages.

@@ -20,6 +20,11 @@ export const workspaceLinks = [
     description: "Review your order history, project packages and delivery status.",
   },
   {
+    href: "/dashboard/notifications",
+    label: "Notifications",
+    description: "Workspace updates and browser delivery preferences.",
+  },
+  {
     href: "/dashboard/messages",
     label: "Messages",
     description: "Read replies to the support requests you have opened.",

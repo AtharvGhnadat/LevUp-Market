@@ -9,7 +9,6 @@ import { catalogProjects } from "@/data/catalog-projects";
 const staticTitles: Record<string, { title: string; section?: string }> = {
   "/projects": { title: "Project catalog", section: "#featured" },
   "/custom-project": { title: "Custom project request", section: "#custom" },
-  "/how-it-works": { title: "How it works", section: "#how-it-works" },
   "/cart": { title: "Cart" },
   "/faq": { title: "Frequently asked questions" },
   "/contact": { title: "Contact & support" },
@@ -21,7 +20,9 @@ const staticTitles: Record<string, { title: string; section?: string }> = {
   "/academic-use": { title: "Academic use policy" },
   "/pricing": { title: "Pricing & packages", section: "#featured" },
   "/resources": { title: "Resources" },
-  "/resources/project-guidelines": { title: "Project guidelines" },
+  "/resources/project-guidelines": { title: "Project guides" },
+  "/resources/project-guides": { title: "Project guides" },
+  "/resources/documentation": { title: "Technical documentation" },
   "/resources/articles": { title: "Technical articles" },
   "/about": { title: "About LevUp Projects" },
   "/careers": { title: "Careers" },

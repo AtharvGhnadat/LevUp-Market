@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+declare const __LEVUP_CATALOG_PREVIEW__: boolean;
+
 declare module "@cashfreepayments/cashfree-js" {
   export interface CashfreeCheckoutOptions {
     paymentSessionId: string;

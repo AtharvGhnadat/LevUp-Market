@@ -8,18 +8,15 @@ import {
   resourceLinks,
 } from "@/data/navigation";
 import { to } from "@/lib/routes";
-import { AccountNavigation } from "./AccountNavigation";
 
 type Props = {
   ref: Ref<HTMLDialogElement>;
   currentPath: string;
   currentHref: string;
-  name: string;
-  unread: boolean;
   onClose: () => void;
 };
 
-export function MobileMenu({ ref, currentPath, currentHref, onClose, name, unread }: Props) {
+export function MobileMenu({ ref, currentPath, currentHref, onClose }: Props) {
   const selectedHref = currentProjectLink(currentPath, window.location.search);
 
   function onClick(event: MouseEvent<HTMLDialogElement>) {
@@ -66,9 +63,6 @@ export function MobileMenu({ ref, currentPath, currentHref, onClose, name, unrea
       </div>
 
       <nav aria-label="Mobile" className="p-3">
-        <div className="mb-2 border-b border-line pb-2">
-          <AccountNavigation mobile currentPath={currentPath} name={name} unread={unread} />
-        </div>
         <h3 className="nav-group-title">Explore</h3>
         <ul>
           <li className="mb-1 border-b border-line pb-1">
@@ -113,15 +107,27 @@ export function MobileMenu({ ref, currentPath, currentHref, onClose, name, unrea
                 Resources
                 <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
               </summary>
-              <ul className="ms-3 border-s border-line ps-2">
-                {resourceLinks.map(({ href, label }) => (
+              <ul className="ms-3 border-s border-line ps-2 space-y-1 py-1">
+                {resourceLinks.map(({ href, label, description, icon: Icon }) => (
                   <li key={href}>
                     <a
-                      className="nav-panel-link"
+                      className="group flex items-start gap-2.5 rounded-md p-2 transition-colors hover:bg-mineral-deep"
                       aria-current={currentPath === href ? "page" : undefined}
                       href={to(href)}
                     >
-                      {label}
+                      <Icon
+                        size={15}
+                        className="mt-0.5 text-[#DE5D28] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="block font-display text-sm font-semibold text-alloy group-hover:text-volt-action">
+                          {label}
+                        </span>
+                        <span className="block font-sans text-xs text-muted leading-tight mt-0.5">
+                          {description}
+                        </span>
+                      </div>
                     </a>
                   </li>
                 ))}

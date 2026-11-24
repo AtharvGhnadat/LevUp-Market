@@ -28,7 +28,7 @@ export function BenefitStrip() {
   return (
     <section
       aria-label="Key marketplace assurances"
-      className="border-y border-line bg-white/80 py-6"
+      className="border-b border-line bg-white/80 py-6"
     >
       <Container>
         <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8 lg:grid-cols-4 lg:items-center">

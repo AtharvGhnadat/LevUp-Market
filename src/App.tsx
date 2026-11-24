@@ -1,6 +1,7 @@
 import { customerRoutes } from "@/workspace/navigation";
 import { usePageAnchors } from "@/lib/use-page-anchors";
-import { currentRoute } from "@/lib/routes";
+import { howItWorksHref } from "@/data/navigation";
+import { currentRoute, to } from "@/lib/routes";
 import { lazy, Suspense, useEffect } from "react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -66,12 +67,28 @@ function SignupRedirect() {
   );
 }
 
+function HowItWorksRedirect() {
+  useEffect(() => {
+    window.location.replace(to(howItWorksHref));
+  }, []);
+  return (
+    <p role="status" className="mx-auto w-full max-w-337 px-5 py-20">
+      Opening{" "}
+      <a className="underline" href={to(howItWorksHref)}>
+        How it works
+      </a>
+      ?
+    </p>
+  );
+}
+
 const authPages = {
   "/login": <AuthCredentialsPage mode="login" />,
   "/signup": <AuthCredentialsPage mode="signup" />,
   "/create-account": <AuthCredentialsPage mode="signup" />,
   "/register": <SignupRedirect />,
-  "/forgot-password": <ForgotPasswordPage />,
+  "/forgot-password": <ForgotPasswordPage key="reset" />,
+  "/resend-confirmation": <ForgotPasswordPage key="confirmation" confirmation />,
   "/reset-password": <ResetPasswordPage />,
   "/auth/callback": <AuthCallbackPage />,
 };
@@ -83,7 +100,6 @@ const authPages = {
 export default function App() {
   usePageAnchors();
   const path = currentRoute();
-  const isCredentialPage = ["/login", "/signup", "/create-account"].includes(path);
   const workspace = customerRoutes.some((route) => route.href === path);
   const authPage = Object.prototype.hasOwnProperty.call(authPages, path)
     ? authPages[path as keyof typeof authPages]
@@ -99,63 +115,72 @@ export default function App() {
           >
             Skip to content
           </a>
-          <div className={isCredentialPage ? "flex min-h-dvh flex-col" : "contents"}>
-            <SiteHeader currentPath={path} />
-            <main id="main" className="flex-1">
-              {workspace ? (
-                <Suspense fallback={<PageLoading />}>
-                  <AccountPage path={path} />
-                </Suspense>
-              ) : ["/resources", "/resources/project-guidelines", "/faq", "/about"].includes(
-                  path,
-                ) ? (
-                <Suspense fallback={<PageLoading />}>
-                  <ResourcePage path={path} />
-                </Suspense>
-              ) : authPage ? (
-                <Suspense fallback={<PageLoading />}>{authPage}</Suspense>
-              ) : path === "/" ? (
-                <HomePage />
-              ) : path === "/projects" ? (
-                <Suspense fallback={<PageLoading />}>
-                  <ProjectsPage />
-                </Suspense>
-              ) : path.startsWith("/projects/") ? (
-                (() => {
-                  try {
-                    const slug = decodeURIComponent(path.slice("/projects/".length)).trim();
-                    if (!slug) return <PlannedRoutePage path={path} />;
-                    return (
-                      <Suspense fallback={<PageLoading />}>
-                        <ProjectDetailPage slug={slug} />
-                      </Suspense>
-                    );
-                  } catch {
-                    return <PlannedRoutePage path={path} />;
-                  }
-                })()
-              ) : path === "/custom-project" ? (
-                <Suspense fallback={<PageLoading />}>
-                  <CustomProjectPage />
-                </Suspense>
-              ) : path === "/cart" ? (
-                <Suspense fallback={<PageLoading />}>
-                  <CartPage />
-                </Suspense>
-              ) : path === "/checkout" ? (
-                <Suspense fallback={<PageLoading />}>
-                  <CheckoutPage />
-                </Suspense>
-              ) : path === "/checkout/return" ? (
-                <Suspense fallback={<PageLoading />}>
-                  <CheckoutReturnPage />
-                </Suspense>
-              ) : (
-                <PlannedRoutePage path={path} />
-              )}
-            </main>
-          </div>
-          <CustomProjectBanner />
+          <SiteHeader currentPath={path} />
+          <main id="main" className={authPage ? "min-h-[calc(100svh-4rem)] flex-1" : "flex-1"}>
+            {workspace ? (
+              <Suspense fallback={<PageLoading />}>
+                <AccountPage path={path} />
+              </Suspense>
+            ) : [
+                "/resources",
+                "/resources/project-guidelines",
+                "/resources/project-guides",
+                "/resources/documentation",
+                "/docs",
+                "/faq",
+                "/contact",
+                "/about",
+              ].includes(path) ? (
+              <Suspense fallback={<PageLoading />}>
+                <ResourcePage path={path} />
+              </Suspense>
+            ) : authPage ? (
+              <Suspense fallback={<PageLoading />}>{authPage}</Suspense>
+            ) : path === "/" ? (
+              <HomePage />
+            ) : path === "/how-it-works" ? (
+              <HowItWorksRedirect />
+            ) : path === "/projects" ? (
+              <Suspense fallback={<PageLoading />}>
+                <ProjectsPage />
+              </Suspense>
+            ) : path.startsWith("/projects/") ? (
+              (() => {
+                try {
+                  const slug = decodeURIComponent(path.slice("/projects/".length)).trim();
+                  if (!slug) return <PlannedRoutePage path={path} />;
+                  return (
+                    <Suspense fallback={<PageLoading />}>
+                      <ProjectDetailPage slug={slug} />
+                    </Suspense>
+                  );
+                } catch {
+                  return <PlannedRoutePage path={path} />;
+                }
+              })()
+            ) : path === "/custom-project" ? (
+              <Suspense fallback={<PageLoading />}>
+                <CustomProjectPage />
+              </Suspense>
+            ) : path === "/cart" ? (
+              <Suspense fallback={<PageLoading />}>
+                <CartPage />
+              </Suspense>
+            ) : path === "/checkout" ? (
+              <Suspense fallback={<PageLoading />}>
+                <CheckoutPage />
+              </Suspense>
+            ) : path === "/checkout/return" ? (
+              <Suspense fallback={<PageLoading />}>
+                <CheckoutReturnPage />
+              </Suspense>
+            ) : (
+              <PlannedRoutePage path={path} />
+            )}
+          </main>
+          {!authPage && path !== "/projects" && path !== "/custom-project" && (
+            <CustomProjectBanner />
+          )}
           <SiteFooter currentPath={path} />
         </div>
       </AuthProvider>

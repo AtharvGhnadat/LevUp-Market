@@ -120,7 +120,7 @@ function cashfreeApiPlugin(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const publicAuthEnv = loadEnv(mode, process.cwd(), "VITE_SUPABASE_");
   for (const envKey of ["VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_ANON_KEY"]) {
     const key = publicAuthEnv[envKey]?.trim();
@@ -134,6 +134,11 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : "/",
+    define: {
+      __LEVUP_CATALOG_PREVIEW__: JSON.stringify(
+        command === "serve" && process.env.LEVUP_LOCAL_CATALOG !== "false",
+      ),
+    },
     build: {
       sourcemap: emitSourcemaps ? "inline" : false,
       minify: !emitSourcemaps,

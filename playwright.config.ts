@@ -25,6 +25,7 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       PORT: "8461",
+      LEVUP_LOCAL_CATALOG: process.env.LEVUP_LOCAL_CATALOG ?? "false",
       VITE_SUPABASE_URL: `${testUrl}/__auth-fixture`,
       VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_levup_e2e_fixture",
       VITE_SUPABASE_ANON_KEY: "",

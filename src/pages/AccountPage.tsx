@@ -1,3 +1,4 @@
+import { NotificationCenter } from "./NotificationCenter";
 import type { User } from "@supabase/supabase-js";
 import { CustomerWorkspaceLayout } from "@/components/workspace/CustomerWorkspaceLayout";
 import { customerRoutes } from "@/workspace/navigation";
@@ -19,6 +20,7 @@ const pages: Record<string, (user: User) => React.ReactNode> = {
   ),
   "/dashboard/projects": (u) => <CustomerProjects owner={u.id} />,
   "/dashboard/custom-requests": (u) => <CustomerRequests owner={u.id} />,
+  "/dashboard/notifications": (u) => <NotificationCenter owner={u.id} key={u.id} />,
   "/dashboard/messages": (u) => <CustomerMessages owner={u.id} />,
   "/dashboard/support": (u) => <CustomerSupport owner={u.id} />,
   "/account": (u) => <SettingsHome user={u} />,

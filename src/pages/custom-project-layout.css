@@ -1,0 +1,248 @@
+.brief-intro-heading {
+  padding: 1rem 1.125rem;
+  background:
+    radial-gradient(ellipse at top right, var(--color-alloy-soft), transparent 85%),
+    var(--color-alloy-deep);
+}
+
+.brief-page-title {
+  margin-block-start: 0.5rem;
+  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.brief-header,
+.brief-footer {
+  background: color-mix(in srgb, var(--color-mineral) 50%, white);
+}
+
+.brief-header {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.brief-footer {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.brief-progress-step {
+  min-inline-size: 0;
+  border-block-end: 2px solid var(--color-line);
+  color: var(--color-muted);
+}
+
+.brief-progress-step[aria-current="step"] {
+  border-color: var(--color-volt);
+  color: var(--color-alloy);
+}
+
+.brief-progress-step[data-complete] {
+  border-color: var(--color-alloy-line);
+  color: var(--color-alloy);
+}
+
+.brief-step-label {
+  display: flex;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: 0.1875rem;
+  border-radius: var(--radius-sm);
+  padding: 0.125rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.brief-step-number {
+  display: grid;
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: white;
+  font-variant-numeric: tabular-nums;
+}
+
+.brief-progress-step[aria-current="step"] .brief-step-number {
+  border-color: var(--color-alloy);
+  background: var(--color-alloy);
+  color: white;
+}
+
+.brief-progress-step[data-complete] .brief-step-number {
+  border-color: transparent;
+  background: var(--color-mineral-deep);
+}
+
+.brief-control:focus {
+  border-color: var(--color-volt-text);
+  outline: 2px solid var(--color-volt-tint);
+  outline-offset: 2px;
+}
+
+.brief-control:focus-visible {
+  outline-color: var(--color-volt-text);
+}
+
+.brief-control[aria-invalid="true"]:focus {
+  border-color: var(--color-red-700);
+  outline-color: var(--color-red-700);
+}
+
+textarea.brief-control {
+  resize: vertical;
+}
+
+.brief-disclosure,
+.brief-upload {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-mineral) 42%, white);
+}
+
+.brief-disclosure-heading {
+  display: flex;
+  min-block-size: 2.75rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.brief-disclosure-heading::-webkit-details-marker {
+  display: none;
+}
+
+.brief-disclosure[open] > .brief-disclosure-heading > svg {
+  rotate: 180deg;
+}
+
+.brief-upload:focus-within {
+  outline: 2px solid var(--color-volt-text);
+  outline-offset: 2px;
+}
+
+@media (min-width: 40rem) {
+  .brief-step-label {
+    gap: 0.5rem;
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .brief-step-number {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .custom-development-layout {
+    grid-template-columns: minmax(0, 0.68fr) minmax(0, 1.32fr);
+  }
+
+  .brief-intro-heading,
+  .brief-intro-note {
+    padding-inline: clamp(1.25rem, 2.25vw, 2rem);
+  }
+
+  .brief-intro-heading {
+    padding-block: clamp(1.125rem, 3.125dvh, 1.5rem);
+  }
+
+  .brief-page-title {
+    margin-block-start: clamp(0.75rem, 2.2dvh, 1.375rem);
+    font-size: clamp(2.125rem, min(3.7vw, 7.4dvh), 3.375rem);
+  }
+
+  .brief-intro-photo {
+    block-size: clamp(7rem, calc(47dvh - 10.5rem), 15rem);
+    background: var(--color-mineral-deep) url("/workbench/robotics.webp") center 12% / cover
+      no-repeat;
+  }
+
+  .brief-intro-note {
+    border-block-start: 1px solid var(--color-line);
+    padding-block: clamp(0.875rem, 2.4dvh, 1.25rem) 0.375rem;
+  }
+}
+
+/* Keep the form controls in the document flow on compact and short viewports. */
+@media (min-width: 64rem) and (min-height: 32rem) {
+  .custom-development-layout {
+    --brief-top: 5.75rem;
+  }
+
+  .custom-development-intro {
+    position: sticky;
+    top: var(--brief-top);
+  }
+
+  .custom-brief-panel {
+    display: flex;
+    flex-direction: column;
+    max-block-size: calc(100dvh - var(--brief-top) - 1.5rem);
+  }
+
+  .custom-brief-body {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-alloy) 36%, transparent) transparent;
+    scroll-padding-block: 0.75rem;
+  }
+}
+
+@media (min-width: 75rem) and (min-height: 32rem) {
+  .custom-development-layout {
+    --brief-top: 6.75rem;
+  }
+}
+
+@media (min-width: 88rem) and (min-height: 32rem) {
+  .custom-development-layout {
+    --brief-top: 7.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brief-stage {
+    animation: brief-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .custom-brief-body details[open] > .brief-optional-fields {
+    animation: brief-enter 180ms ease-out both;
+  }
+
+  .brief-control,
+  .brief-discipline,
+  .brief-progress-step,
+  .brief-step-label {
+    transition:
+      background-color 180ms ease-out,
+      border-color 180ms ease-out,
+      color 180ms ease-out;
+  }
+
+  .brief-disclosure-heading > svg {
+    transition: rotate 180ms ease-out;
+  }
+
+  @keyframes brief-enter {
+    from {
+      opacity: 0.78;
+      translate: 0 4px;
+    }
+  }
+}

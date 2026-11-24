@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { useAuth } from "@/auth/auth-context";
 import { categories } from "@/data/categories";
 import { to } from "@/lib/routes";
 import {
@@ -255,6 +257,22 @@ export function CustomerProjects({ owner }: { owner: string }) {
 }
 export function CustomerRequests({ owner }: { owner: string }) {
   const query = useCustomerData(owner, loadRequests);
+  const { state } = useAuth();
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  async function download(id: string) {
+    if (downloading || state.status !== "signed-in" || state.user.id !== owner) return;
+    setDownloading(id);
+    setDownloadError(null);
+    try {
+      const { downloadStoredBriefPdf } = await import("@/custom-project/brief-pdf");
+      await downloadStoredBriefPdf(owner, id, state.user.email);
+    } catch {
+      setDownloadError(id);
+    } finally {
+      setDownloading(null);
+    }
+  }
   return (
     <>
       <a href={to("/custom-project")} className="workspace-action">
@@ -272,7 +290,23 @@ export function CustomerRequests({ owner }: { owner: string }) {
                       {r.category} · {dateLabel(r.created_at)}
                     </p>
                   </div>
-                  <span className="text-sm text-muted">{statusLabel(r.status)}</span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-sm text-muted">{statusLabel(r.status)}</span>
+                    <button
+                      type="button"
+                      className="workspace-link min-h-11 disabled:opacity-60"
+                      disabled={downloading !== null}
+                      onClick={() => void download(r.id)}
+                      aria-label={"Download brief PDF: " + r.title}
+                    >
+                      {downloading === r.id ? "Preparing PDF..." : "Download brief PDF"}
+                    </button>
+                    {downloadError === r.id && (
+                      <p role="alert" className="basis-full text-sm text-red-800">
+                        Could not download this PDF. Try again.
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -349,15 +383,40 @@ export function CustomerSupport({ owner }: { owner: string }) {
   const query = useCustomerData(owner, loadTickets);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [confirmation, setConfirmation] = useState("");
-  const deletion = new URLSearchParams(window.location.search).get("topic") === "deletion";
+  const params = new URLSearchParams(window.location.search);
+  const deletion = params.get("topic") === "deletion";
+  const orderId = params.get("order");
+  const topicParam = params.get("topic");
+  const defaultTopic = deletion
+    ? "Account deletion"
+    : orderId || topicParam === "order"
+      ? "Order or project"
+      : topicParam === "custom"
+        ? "Custom request"
+        : "Account";
+  const defaultSubject = deletion
+    ? "Account deletion review"
+    : orderId
+      ? `Order ${orderId} inquiry`
+      : (params.get("subject") ?? "");
   return (
     <div className="space-y-8">
       <section>
         <SectionTitle>{deletion ? "Request account deletion" : "New support request"}</SectionTitle>
         {confirmation && (
-          <p className="form-confirmation" role="status">
-            {confirmation}
-          </p>
+          <div
+            className="form-confirmation flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+            role="status"
+          >
+            <span>{confirmation}</span>
+            <a
+              href={to("/dashboard/messages")}
+              className="inline-flex items-center gap-1 font-semibold text-volt-action hover:underline shrink-0 text-xs"
+            >
+              <span>View replies in Messages</span>
+              <ArrowRight size={13} aria-hidden="true" />
+            </a>
+          </div>
         )}
         <SettingsForm
           key={requestId}
@@ -376,11 +435,7 @@ export function CustomerSupport({ owner }: { owner: string }) {
         >
           <label className="field-label">
             Topic
-            <select
-              name="topic"
-              className="workspace-input"
-              defaultValue={deletion ? "Account deletion" : "Account"}
-            >
+            <select name="topic" className="workspace-input" defaultValue={defaultTopic}>
               {ticketTopics.map((t) => (
                 <option key={t}>{t}</option>
               ))}
@@ -392,7 +447,7 @@ export function CustomerSupport({ owner }: { owner: string }) {
             required
             minLength={3}
             maxLength={120}
-            defaultValue={deletion ? "Account deletion review" : ""}
+            defaultValue={defaultSubject}
           />
           <label className="field-label">
             How can we help?

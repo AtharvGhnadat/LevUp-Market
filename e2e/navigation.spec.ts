@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockCatalog } from "./catalog-fixture";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://images.unsplash.com/**", (route) => route.abort());
@@ -7,6 +8,37 @@ test.beforeEach(async ({ page }) => {
 function header(page: Page) {
   return page.getByRole("banner");
 }
+
+test("About explains the two purchase paths and fits narrow screens", async ({ page }) => {
+  await page.goto("/about");
+  const about = page.getByRole("main").getByRole("article");
+  await expect(about.getByRole("heading", { level: 1 })).toHaveText(
+    "Engineering projects with a clear scope.",
+  );
+  await expect(about.getByRole("link", { name: "Browse projects", exact: true })).toHaveAttribute(
+    "href",
+    "/projects",
+  );
+  await expect(about.getByRole("link", { name: "Explore robotics" })).toHaveAttribute(
+    "href",
+    "/projects?category=robotics",
+  );
+  await expect(about.getByRole("heading", { name: "Before you choose a package" })).toBeVisible();
+  await expect(page.locator("#custom-title")).toHaveCount(1);
+
+  for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  await page.setViewportSize({ width: 375, height: 700 });
+  await about.getByRole("link", { name: "Browse ready-made projects" }).click();
+  await expect(page).toHaveURL(/\/projects\?type=ready-made$/);
+  await page.goBack();
+  await about.getByRole("link", { name: "Start a custom brief" }).click();
+  await expect(page.getByRole("heading", { name: "Plan your custom build." })).toBeVisible();
+});
 
 test("a pointer-opened navigation disclosure closes on Escape and keeps focus", async ({
   page,
@@ -27,6 +59,7 @@ test("a pointer-opened navigation disclosure closes on Escape and keeps focus", 
 test("desktop Projects disclosure supports keyboard navigation and real category links", async ({
   page,
 }) => {
+  await mockCatalog(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const banner = header(page);
@@ -74,17 +107,22 @@ test("public header links to working destinations, including Sign In and Create 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/projects");
   const banner = header(page);
+  const account = banner.getByRole("button", { name: "Account", exact: true });
+  await expect(account).toHaveAttribute("aria-disabled", "false");
+  await account.click();
   const nav = banner.getByRole("navigation", { name: "Primary" });
-  await expect(banner.getByRole("link", { name: "Sign In", exact: true })).toHaveAttribute(
+  await expect(banner.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
     "href",
     "/login",
   );
-  await expect(banner.getByRole("link", { name: "Create Account", exact: true })).toHaveAttribute(
+  await expect(banner.getByRole("link", { name: "Create account", exact: true })).toHaveAttribute(
     "href",
     "/signup",
   );
+  await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
   await nav.getByRole("link", { name: "Custom development" }).click();
-  await expect(page.getByRole("heading", { name: "Request a Custom Project" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plan your custom build." })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Custom development" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -98,8 +136,17 @@ test("public header links to working destinations, including Sign In and Create 
   );
 });
 
+test("legacy How it works URL opens and focuses the homepage section", async ({ page }) => {
+  await page.goto("/how-it-works");
+  await expect(page).toHaveURL(/\/#how-it-works$/);
+  const section = page.getByRole("region", { name: "How LevUp Projects Works" });
+  await expect(section).toBeFocused();
+  await expect(section.getByRole("heading", { level: 2 })).toBeInViewport();
+});
+
 for (const width of [390, 1440]) {
   test(`site search opens, clears, dismisses, and submits at ${width}px`, async ({ page }) => {
+    await mockCatalog(page);
     await page.setViewportSize({ width, height: 820 });
     await page.goto("/");
     const banner = header(page);
@@ -111,7 +158,10 @@ for (const width of [390, 1440]) {
     await page.keyboard.press("Control+k");
     await expect(input).toBeFocused();
     await input.fill("ESP32");
-    await expect(search.getByRole("link", { name: /ESP32 Smart Irrigation System/ })).toBeVisible();
+    await expect(search.getByRole("link", { name: /ESP32 sensor/ })).toHaveAttribute(
+      "href",
+      "/projects/test-project-1?catalog=published",
+    );
     await input.press("Escape");
     await expect(search).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -155,8 +205,7 @@ test("compact drawer manages focus, section links and the switch to desktop", as
       Number.parseFloat(getComputedStyle(element).transitionDuration),
     ),
   ).toBeLessThan(0.001);
-  await expect(drawer.getByRole("link", { name: "Sign In", exact: true })).toBeVisible();
-  await expect(drawer.getByRole("link", { name: "Create Account", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "About", exact: true })).toBeVisible();
   await expect(page.locator("#mobile-menu:modal")).toHaveCount(1);
   const projects = drawer.locator("summary").filter({ hasText: /^Projects$/ });
   await projects.focus();
@@ -219,6 +268,22 @@ test("header fits the requested viewports and the 200% desktop reflow width", as
       expect(
         controls.every(({ left, right, height }) => left >= 0 && right <= width && height >= 34),
       ).toBe(true);
+      const account = banner.getByRole("button", { name: "Account", exact: true });
+      await expect(account).toHaveAttribute("aria-disabled", "false");
+      const brandBox = await banner
+        .getByRole("link", { name: "LevUp Projects home" })
+        .boundingBox();
+      const accountBox = await account.boundingBox();
+      expect(
+        Math.abs(brandBox!.y + brandBox!.height / 2 - accountBox!.y - accountBox!.height / 2),
+      ).toBeLessThan(2);
+      await account.click();
+      await expect(banner.getByRole("link", { name: "Sign in", exact: false })).toBeInViewport();
+      await expect(
+        banner.getByRole("link", { name: "Create account", exact: false }),
+      ).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(account).toBeFocused();
       const menu = banner.getByRole("button", { name: "Open menu" });
       if (width <= 1024) {
         await expect(menu).toBeVisible();
@@ -231,5 +296,54 @@ test("header fits the requested viewports and the 200% desktop reflow width", as
         await page.keyboard.press("Escape");
       }
     });
+  }
+});
+test("How it works stays inside its section on compact screens and at enlarged text size", async ({
+  page,
+}) => {
+  await page.goto("/#how-it-works");
+  const section = page.getByRole("region", { name: "How LevUp Projects Works" });
+  const steps = section.locator("#how-project-steps");
+  for (const [width, height, textSize] of [
+    [280, 600, 100],
+    [320, 568, 200],
+    [390, 844, 100],
+    [667, 375, 100],
+    [768, 1024, 100],
+    [1024, 600, 100],
+    [1440, 900, 100],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size + "%";
+    }, textSize);
+    for (const [label, href] of [
+      ["Ready-Made Projects", "/projects"],
+      ["Custom Development", "/custom-project"],
+    ]) {
+      const control = section.getByRole("button", { name: label, exact: true });
+      await control.click();
+      await expect(control).toHaveAttribute("aria-pressed", "true");
+      await expect(steps.getByRole("listitem")).toHaveCount(4);
+      await expect(section.getByRole("link")).toHaveAttribute("href", href);
+      const fits = await section.evaluate((element) => {
+        const frame = element.getBoundingClientRect();
+        const next = element.nextElementSibling?.getBoundingClientRect();
+        return (
+          element.scrollWidth <= element.clientWidth &&
+          Array.from(element.querySelectorAll("button, li, a, ol svg")).every((child) => {
+            const box = child.getBoundingClientRect();
+            return (
+              box.left >= frame.left - 1 &&
+              box.right <= frame.right + 1 &&
+              box.top >= frame.top - 1 &&
+              box.bottom <= frame.bottom + 1 &&
+              (!next || box.bottom <= next.top + 1)
+            );
+          })
+        );
+      });
+      expect(fits, label + " at " + width + "px and " + textSize + "% text").toBe(true);
+    }
   }
 });

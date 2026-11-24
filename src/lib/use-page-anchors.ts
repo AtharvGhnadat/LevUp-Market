@@ -1,4 +1,18 @@
 import { useEffect } from "react";
+function findAnchor(hash: string) {
+  try {
+    return document.getElementById(decodeURIComponent(hash.slice(1)));
+  } catch {
+    return null;
+  }
+}
+
+function revealAnchor(target: HTMLElement, behavior: ScrollBehavior) {
+  if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior });
+}
+
 export function usePageAnchors() {
   useEffect(() => {
     function follow(event: MouseEvent) {
@@ -22,13 +36,7 @@ export function usePageAnchors() {
         !url.hash
       )
         return;
-      let id;
-      try {
-        id = decodeURIComponent(url.hash.slice(1));
-      } catch {
-        return;
-      }
-      const target = document.getElementById(id);
+      const target = findAnchor(url.hash);
       if (!target) return;
       event.preventDefault();
       const oldURL = location.href;
@@ -36,15 +44,13 @@ export function usePageAnchors() {
         history.pushState(history.state, "", url);
         window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: url.href }));
       }
-      if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({
-        behavior:
-          matchMedia("(prefers-reduced-motion: reduce)").matches || id === "main"
-            ? "instant"
-            : "smooth",
-      });
+      revealAnchor(target, target.id === "main" ? "instant" : "auto");
     }
+
+    // The browser can attempt the initial fragment jump before React renders the target.
+    const initial = location.hash ? findAnchor(location.hash) : null;
+    if (initial) revealAnchor(initial, "instant");
+
     document.addEventListener("click", follow);
     return () => document.removeEventListener("click", follow);
   }, []);

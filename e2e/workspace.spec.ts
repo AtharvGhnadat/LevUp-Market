@@ -14,6 +14,20 @@ const test = base.extend<{ workspace: Awaited<ReturnType<typeof workspaceFixture
     }
   },
 });
+test("the shared footer connects a signed-in settings page to support", async ({ page }) => {
+  await mockAuth(page);
+  await seedSession(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/account");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("heading", { name: "Explore" })).toBeVisible();
+  await expect(footer.getByRole("heading", { name: "Support" })).toBeVisible();
+  await footer.getByRole("link", { name: "Contact support" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/support$/);
+  await footer.getByRole("link", { name: "Back to top" }).click();
+  await expect(page.locator("#page-top")).toBeFocused();
+});
+
 test("saves a student profile to PostgreSQL and protects unsaved edits", async ({
   page,
   workspace,
@@ -156,13 +170,15 @@ base("populated orders, deliverables and staff messages use stored records", asy
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/dashboard/messages");
     await expect(main.getByText("Your circuit diagram is listed under My projects.")).toBeVisible();
-    await expect(
-      page.getByRole("banner").getByRole("link", { name: "Notifications, unread messages" }),
-    ).toBeVisible();
+    const banner = page.getByRole("banner");
+    const account = banner.getByRole("button", { name: "Account", exact: true });
+    await account.click();
+    await expect(banner.getByRole("link", { name: "Unread support replies" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await main.getByRole("button", { name: "Mark messages as read" }).click();
-    await expect(
-      page.getByRole("banner").getByRole("link", { name: "Notifications", exact: true }),
-    ).toBeVisible();
+    await account.click();
+    await expect(banner.getByRole("link", { name: "Unread support replies" })).toHaveCount(0);
+    await expect(banner.getByRole("link", { name: "Notifications", exact: true })).toBeVisible();
     expect((await fixture.db.query("select * from customer_reply_reads")).rows).toHaveLength(1);
   } finally {
     await fixture.close();
@@ -201,18 +217,12 @@ base(
           header: header.scrollWidth,
         }));
         expect(dimensions).toEqual({ page: width, header: width });
-        const desktop = width >= 1200;
-        const control = banner.getByRole("button", {
-          name: desktop ? "Account" : "Open menu",
-          exact: true,
-        });
+        const control = banner.getByRole("button", { name: "Account", exact: true });
         const bar = await banner.locator(".market-bar").boundingBox();
         const button = await control.boundingBox();
         expect(button!.x + button!.width).toBeLessThanOrEqual(bar!.x + bar!.width - 2);
         await control.click();
-        const panel = desktop
-          ? banner.locator(".nav-flyout:visible").last()
-          : page.getByRole("dialog", { name: "Site navigation" });
+        const panel = banner.locator(".market-account-panel");
         await expect(panel.getByRole("link", { name: "My projects", exact: true })).toBeVisible();
         const rect = await panel.boundingBox();
         expect(rect!.x).toBeGreaterThanOrEqual(0);
@@ -246,7 +256,10 @@ base("search and cart stay in place across session restoration", async ({ page }
       header.getByRole("button", { name: "Search projects", exact: true }).boundingBox(),
       header.getByRole("link", { name: /Cart,/ }).boundingBox(),
     ]);
-  await expect(header.getByRole("link", { name: "Sign In" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Account", exact: true })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
   await page.evaluate(() => document.fonts.ready);
   const guest = await positions();
   await seedSession(page);
@@ -256,8 +269,9 @@ base("search and cart stay in place across session restoration", async ({ page }
     await expect(header.getByRole("status")).toContainText("Checking account");
     expect(await positions()).toEqual(guest);
     release();
-    await expect(header.getByRole("button", { name: "Account", exact: true })).toContainText(
-      "Ananya Kulkarni",
+    await expect(header.getByRole("button", { name: "Account", exact: true })).toHaveAttribute(
+      "aria-disabled",
+      "false",
     );
     expect(await positions()).toEqual(guest);
   } finally {
@@ -293,25 +307,66 @@ test("submits a reviewed custom brief once and lists its stored status", async (
   workspace,
 }) => {
   await page.goto("/custom-project");
-  await page.locator("#cp-title").fill("Campus irrigation controller");
-  await page.selectOption("#cp-category", "iot-electronics");
-  await page.getByText("Hybrid (Hardware + Software)").click();
+  await page.getByLabel("Project title").fill("Campus irrigation controller");
+  await page.getByRole("radio", { name: "Hybrid (Hardware + Software)" }).check();
   await page
-    .locator("#cp-requirements")
-    .fill("Log greenhouse moisture and control a small irrigation pump when soil becomes dry.");
+    .getByLabel("What do you want to build?")
+    .fill("A low-voltage pump controlled by a moisture sensor.");
   await page
-    .locator("#cp-functionality")
-    .fill("Capture moisture readings and export the daily log.");
-  await page.selectOption("#cp-budget", "10000-25000");
-  const target = new Date();
-  target.setUTCMonth(target.getUTCMonth() + 3);
-  await page.locator("#cp-date").fill(target.toISOString().slice(0, 10));
-  await expect(page.locator("#cp-phone")).toHaveCount(0);
-  await expect(page.locator("#cp-email")).toHaveCount(0);
-  await page.getByRole("button", { name: "Review Requisition" }).click();
-  await page.getByRole("button", { name: "Submit engineering brief" }).click();
+    .getByLabel("What problem should it solve?")
+    .fill("The greenhouse needs to stay watered after school.");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("What should the hardware do?").fill("Read moisture and turn on the pump.");
+  await page
+    .getByLabel("How should the hardware and software work together?")
+    .fill("Send readings over Wi-Fi.");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Expected timeline").selectOption("flexible");
+  await page.getByLabel("Project purpose").selectOption("Academic");
+  await page.getByLabel("Reference files (optional)").setInputFiles({
+    name: "spec.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Fixture reference"),
+  });
+  let uploadAttempts = 0;
+  await page.route(
+    "**/__auth-fixture/storage/v1/object/custom-project-references/**",
+    async (route) => {
+      expect(route.request().headers().authorization).toMatch(/\.synthetic-signature$/);
+      const key = new URL(route.request().url()).pathname.split("/custom-project-references/")[1];
+      const allowed = await workspace.db.query<{ allowed: boolean }>(
+        "select owns_custom_reference($1) as allowed",
+        [key],
+      );
+      expect(allowed.rows[0].allowed).toBe(true);
+      uploadAttempts++;
+      if (uploadAttempts === 1)
+        return route.fulfill({ status: 503, json: { message: "Temporary fixture failure" } });
+      return route.fulfill({ status: 200, json: { Key: "custom-project-references/" + key } });
+    },
+  );
+
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Contact & review" })).toBeFocused();
+  await page.getByLabel("Contact name").fill("Sample Student");
+  await page.getByRole("button", { name: "Submit request" }).click();
+  await expect(page.getByRole("alert")).toContainText("Your brief is saved.");
+  await page.getByRole("button", { name: "Retry submission" }).click();
+  await expect(page.getByRole("heading", { name: "Request received" })).toBeFocused();
+  expect(uploadAttempts).toBe(2);
+  await expect(page.getByText(/LU-REQ-\d+/)).toBeVisible();
+  const confirmationDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download brief PDF", exact: true }).click();
+  const submitted = await confirmationDownload;
+  expect(submitted.suggestedFilename()).toMatch(/^LevUp-Project-Brief-LU-REQ-[0-9]+[.]pdf$/);
+  await page.getByRole("link", { name: "View my custom requests" }).click();
   await expect(page).toHaveURL(/\/dashboard\/custom-requests$/);
   await expect(page.getByRole("heading", { name: "Campus irrigation controller" })).toBeVisible();
+  const workspaceDownload = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Download brief PDF: Campus irrigation controller" })
+    .click();
+  expect((await workspaceDownload).suggestedFilename()).toBe(submitted.suggestedFilename());
   const records = await workspace.db.query<{
     status: string;
     specification: Record<string, unknown>;
@@ -320,6 +375,9 @@ test("submits a reviewed custom brief once and lists its stored status", async (
   expect(records.rows[0].status).toBe("submitted");
   expect(records.rows[0].specification).not.toHaveProperty("contact");
   expect(records.rows[0].specification).not.toHaveProperty("stagedReferenceFiles");
+  expect(records.rows[0].specification).toMatchObject({
+    briefDetails: { referenceFiles: ["spec.txt"] },
+  });
 });
 base("public Resources, About and access controls work before login", async ({ page }) => {
   await mockAuth(page);
@@ -327,20 +385,20 @@ base("public Resources, About and access controls work before login", async ({ p
   await page.goto("/projects");
   const header = page.getByRole("banner");
   await header.getByRole("button", { name: "Resources", exact: true }).click();
-  await header.getByRole("link", { name: "Project guide", exact: true }).click();
+  await header.getByRole("link", { name: /^Project Guides/ }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
-    "Project guide",
+    "Engineering Project Guides",
   );
   await header.getByRole("link", { name: "About", exact: true }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
-    "About LevUp Projects",
+    "Engineering projects with a clear scope.",
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await header.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Site navigation" });
   await drawer.locator("summary").filter({ hasText: "Resources" }).click();
-  await drawer.getByRole("link", { name: "Customer FAQs" }).click();
+  await drawer.getByRole("link", { name: /^Help Center/ }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
-    "Customer FAQs",
+    "Help Center & Buyer FAQs",
   );
 });

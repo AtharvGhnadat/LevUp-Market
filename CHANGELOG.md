@@ -6,24 +6,41 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 > [!NOTE]
-> This project is in pre-release. No version has been tagged. Entries in **[Unreleased]** accumulate until a tagged release is verified.
+> This project is in pre-release. Versioned feature checkpoints record reviewed branch snapshots. Public release tags follow [VERSIONING.md](VERSIONING.md).
 
 ---
 
 ## [Unreleased]
 
+## [0.5.0-dev.1] - 2026-11-24
+
+Feature-branch checkpoint `checkpoint/v0.5.0-dev.1`.
+
 - Sign In and Create Account share a compact form and an illustrated engineering workspace. The drawing and sample file list are explicitly labelled as a preview. [Browser evidence](docs/07-testing/CUSTOMER_WORKSPACE_REBUILD.md#sign-in-and-create-account)
 
 ### Added
 
+- A published Supabase project catalog powers storefront search and project details. Local development can show 18 labeled test listings and complete a browser-only cart, checkout, and receipt flow with sample prices.
+- Catalog cards support approved project-specific images, package starting prices, delivery formats, and key deliverables. Package details show included support and revision terms. Custom builds link to a prefilled quote request.
 - A customer workspace for orders, project packages, engineering briefs, support tickets and staff replies. Students can save optional academic details, private hardware delivery addresses and preferred project categories. The workspace migration enforces ownership and limits customer writes to the fields each workflow needs.
 - Public project guidance, customer FAQs and an About page, reachable from the header and drawer.
 - Customer account access through Supabase Auth with email and password, email confirmation, password recovery, and protected account settings. The header and mobile drawer show actions for the verified session, and password sign-in preserves the browser cart.
+- Google sign-in through the existing Supabase session flow, plus client notification preferences and a server-only Firebase delivery worker.
+- A Resources and Support prototype with client-side search, guides, documentation, FAQs, and an entry point to customer support.
 
 ### Changed
 
+- The About page now uses one engineering illustration, a side-by-side comparison of ready-made and custom projects, and a short checklist for package contents, delivery, and support.
+- The Custom Development brief now starts higher on mobile and uses a wider desktop form, editable completed steps, clearer required fields, visible draft-save feedback, and a more readable review and attachment area. Compact progress and action bars give the fields more room, and PDF download is available in the review and receipt content.
+- The project catalog uses independent desktop filter and listing panes, with search, sorting, result counts, and pagination visible. Smaller screens use document scrolling, a sticky filter and sort row, and a filter drawer. Applied filters can be removed individually or cleared together.
+- Catalog cards, filter groups, and the desktop and mobile navigation use restrained motion. Native smooth scrolling follows the reduced-motion preference.
 - The header now shares the same search and cart layout before and after sign-in. The verified account adds a reply indicator and grouped account links. Sign-in and signup pair task-specific introductions with responsive form cards and an optional remembered email on sign-in, and protected links return customers to the requested page. [Implementation and browser evidence](docs/07-testing/CUSTOMER_WORKSPACE_REBUILD.md)
 - Reworked public navigation around project search and category discovery. The header now links to the working custom development form and homepage process section, and the compact layout keeps the live cart visible without clipping at narrow widths.
+
+### Fixed
+
+- Browser Back and the project detail return link restore the catalog query, filters, page, and scroll position.
+- The default localhost Projects route shows the development catalog when Supabase has no published listings. Empty carts open an empty checkout, and test orders stay separate from Cashfree.
 
 ### Security & Remediation (`2026-11-18` — Codex Review Findings Remediation)
 

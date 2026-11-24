@@ -9,6 +9,18 @@ test.describe("Cashfree Checkout & Return Flow", () => {
   });
 
   test("loads checkout page and renders student billing form", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "levup-cart-preview",
+        JSON.stringify([
+          {
+            slug: "autonomous-obstacle-avoidance-rover",
+            title: "Autonomous Obstacle Avoidance Robot",
+            configuration: { packageName: "Standard", packagePrice: 249900 },
+          },
+        ]),
+      );
+    });
     await page.goto("/checkout");
 
     // Verify title and security encryption badge
@@ -27,6 +39,18 @@ test.describe("Cashfree Checkout & Return Flow", () => {
     // Verify Cashfree testing badge and paused status
     await expect(page.getByText(/Cashfree Sandbox/i)).toBeVisible();
     await expect(page.getByText(/Payments Paused/i).first()).toBeVisible();
+  });
+
+  test("empty cart has no payable checkout", async ({ page }) => {
+    await page.goto("/checkout");
+    await expect(
+      page.getByText("Choose an eligible project in your cart to continue."),
+    ).toBeVisible();
+    await expect(page.locator("#customerName")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Return to cart" })).toHaveAttribute(
+      "href",
+      "/cart",
+    );
   });
 
   test("return URL handler displays verified order state with deliverables", async ({ page }) => {

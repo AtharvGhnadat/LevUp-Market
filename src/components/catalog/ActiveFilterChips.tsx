@@ -1,56 +1,25 @@
 import { X } from "lucide-react";
 import type { CatalogFilters } from "@/catalog/catalog-state";
-import {
-  catalogDeliveryLabels,
-  deliverableLabels,
-  difficultyLabels,
-  projectTypeLabels,
-} from "@/data/catalog-projects";
-import { categories } from "@/data/categories";
-
-type Chip = { key: keyof CatalogFilters; value: string; label: string };
+import { filterGroups, optionLabel, type CatalogOptions } from "@/catalog/filter-options";
 
 export function ActiveFilterChips({
   filters,
+  options,
   onRemove,
   onClear,
 }: {
   filters: CatalogFilters;
+  options: CatalogOptions;
   onRemove: (key: keyof CatalogFilters, value: string) => void;
   onClear: () => void;
 }) {
-  const chips: Chip[] = [
-    ...filters.categories.map((value) => ({
-      key: "categories" as const,
+  const chips = filterGroups.flatMap(({ key }) =>
+    filters[key].map((value) => ({
+      key: key as keyof CatalogFilters,
       value,
-      label: categories.find((category) => category.slug === value)?.name ?? value,
+      label: optionLabel(options, key, value),
     })),
-    ...filters.projectTypes.map((value) => ({
-      key: "projectTypes" as const,
-      value,
-      label: projectTypeLabels[value],
-    })),
-    ...filters.deliveryTypes.map((value) => ({
-      key: "deliveryTypes" as const,
-      value,
-      label: catalogDeliveryLabels[value],
-    })),
-    ...filters.technologies.map((value) => ({
-      key: "technologies" as const,
-      value,
-      label: value,
-    })),
-    ...filters.difficulties.map((value) => ({
-      key: "difficulties" as const,
-      value,
-      label: difficultyLabels[value],
-    })),
-    ...filters.deliverables.map((value) => ({
-      key: "deliverables" as const,
-      value,
-      label: deliverableLabels[value],
-    })),
-  ];
+  );
   if (filters.customization) {
     chips.push({
       key: "customization",
@@ -62,29 +31,31 @@ export function ActiveFilterChips({
     chips.push({ key: "minPrice", value: filters.minPrice, label: `Min ₹${filters.minPrice}` });
   if (filters.maxPrice)
     chips.push({ key: "maxPrice", value: filters.maxPrice, label: `Max ₹${filters.maxPrice}` });
-
   if (!chips.length) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label="Active filters">
-      {chips.map((chip) => (
-        <button
-          key={`${chip.key}-${chip.value}`}
-          type="button"
-          onClick={() => onRemove(chip.key, chip.value)}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-copper/30 bg-copper-tint px-3 text-[0.75rem] font-medium text-ink hover:border-copper"
-          aria-label={`Remove ${chip.label} filter`}
-        >
-          {chip.label}
-          <X aria-hidden="true" className="h-3.5 w-3.5 text-copper-ink" />
-        </button>
-      ))}
+    <div className="catalog-filter-selection flex flex-wrap items-center gap-x-3 gap-y-1">
+      <ul className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Active filters">
+        {chips.map(({ key, value, label }) => (
+          <li key={`${key}-${value}`} className="min-w-0 max-w-full">
+            <button
+              type="button"
+              onClick={() => onRemove(key, value)}
+              className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-md border border-alloy/20 bg-white px-2.5 text-xs font-medium text-alloy hover:border-alloy"
+              aria-label={`Remove ${label} filter`}
+            >
+              <span className="truncate">{label}</span>
+              <X aria-hidden="true" className="size-3.5 shrink-0 text-copper-ink" />
+            </button>
+          </li>
+        ))}
+      </ul>
       <button
         type="button"
         onClick={onClear}
-        className="min-h-8 px-2 text-[0.75rem] font-semibold text-copper-ink hover:underline"
+        className="min-h-10 shrink-0 text-xs font-semibold text-copper-ink underline-offset-4 hover:underline"
       >
-        Clear all
+        Clear all filters
       </button>
     </div>
   );

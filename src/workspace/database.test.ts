@@ -116,4 +116,64 @@ describe("customer database migrations and RLS", () => {
     await customer(bob);
     expect((await db.query("select title from customer_requests")).rows).toEqual([]);
   });
+  it("generates a server reference for a beginner brief and rejects invalid planning data", async () => {
+    await customer(bob);
+    const specification = {
+      classification: "hardware",
+      requirements: "Turn a lamp on at dusk.",
+      expectedFunctionality: "Avoid forgetting the lamp.",
+      deliverables: [],
+      targetDeliveryDate: null,
+      briefDetails: {
+        timelineChoice: "not-sure",
+        projectPurpose: "Personal",
+        contactName: "Test Customer",
+        guidance: true,
+      },
+    };
+    const insert = (brief: typeof specification) =>
+      db.query<{ reference_number: number }>(
+        "insert into customer_requests(title, category, specification) values('Lamp timer','Hardware',$1) returning reference_number",
+        [JSON.stringify(brief)],
+      );
+    const result = await insert(specification);
+    expect(Number(result.rows[0].reference_number)).toBeGreaterThan(0);
+    await expect(
+      insert({
+        ...specification,
+        briefDetails: { ...specification.briefDetails, timelineChoice: "automatic-promise" },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      insert({
+        ...specification,
+        briefDetails: { ...specification.briefDetails, contactName: "" },
+      }),
+    ).rejects.toThrow();
+  });
+  it("restricts private reference files to five slots on an owned request", async () => {
+    await customer(alice);
+    const {
+      rows: [request],
+    } = await db.query<{ id: string }>("select id from customer_requests");
+    const path = alice + "/" + request.id + "/1";
+    const insert = (name: string) =>
+      db.query(
+        "insert into storage.objects(bucket_id,name) values ('custom-project-references',$1)",
+        [name],
+      );
+    await insert(path);
+    await expect(insert(alice + "/" + request.id + "/6")).rejects.toThrow();
+    await expect(
+      insert(alice + "/" + "ffffffff-ffff-4fff-8fff-ffffffffffff" + "/1"),
+    ).rejects.toThrow();
+    await customer(bob);
+    expect((await db.query("select name from storage.objects")).rows).toEqual([]);
+    await expect(insert(bob + "/" + request.id + "/1")).rejects.toThrow();
+    expect(
+      (await db.query("update storage.objects set name=$1 returning name", [path])).rows,
+    ).toEqual([]);
+    await customer(alice);
+    expect((await db.query("select name from storage.objects")).rows).toEqual([{ name: path }]);
+  });
 });

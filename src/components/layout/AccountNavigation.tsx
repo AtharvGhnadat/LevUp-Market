@@ -1,40 +1,33 @@
-import {
-  ChevronDown,
-  LogOut,
+﻿import {
   Bell,
-  House,
+  ChevronDown,
   Layers,
-  Wrench,
-  Package,
+  LogIn,
+  LogOut,
   Mail,
-  Headphones,
-  Settings,
+  ShoppingBag,
+  UserRound,
+  UserRoundPlus,
+  Wrench,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/auth/auth-context";
-import { accountLink, workspaceLinks, initials } from "@/workspace/navigation";
 import { authEntry } from "@/auth/auth-navigation";
 import { to } from "@/lib/routes";
 
-const icons = {
-  "/dashboard": House,
-  "/dashboard/projects": Layers,
-  "/dashboard/custom-requests": Wrench,
-  "/dashboard/orders": Package,
-  "/dashboard/messages": Mail,
-  "/dashboard/support": Headphones,
-};
+const customerLinks = [
+  { href: "/account", label: "My account", icon: UserRound },
+  { href: "/dashboard/projects", label: "My projects", icon: Layers },
+  { href: "/dashboard/orders", label: "My orders", icon: ShoppingBag },
+  { href: "/dashboard/custom-requests", label: "Custom requests", icon: Wrench },
+] as const;
 
 export function AccountNavigation({
-  mobile,
   currentPath,
-  name,
   unread,
 }: {
-  mobile?: boolean;
-  name: string;
-  unread: boolean;
   currentPath: string;
+  unread: boolean;
 }) {
   const { state, signOutPending, signOutError, signOut } = useAuth();
   const [open, setOpen] = useState(false);
@@ -51,186 +44,127 @@ export function AccountNavigation({
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
-  if (state.status === "loading" || (signOutPending && state.status !== "signed-in")) {
-    return (
-      <span
-        role="status"
-        className={
-          mobile
-            ? "block px-3 py-2 text-sm text-muted"
-            : "inline-flex min-h-11 min-w-44 items-center justify-end px-2 text-sm text-muted"
+  const signedIn = state.status === "signed-in";
+  const pending = state.status === "loading" || (signOutPending && !signedIn);
+  const returnTo =
+    ["/cart", "/checkout", "/custom-project"].includes(currentPath) ||
+    currentPath.startsWith("/projects/")
+      ? currentPath + window.location.search
+      : "/dashboard";
+
+  return (
+    <div
+      ref={widget}
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          event.preventDefault();
+          setOpen(false);
+          trigger.current?.focus();
         }
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-label="Account"
+        aria-controls={menuId}
+        aria-expanded={open && !pending}
+        aria-busy={pending}
+        aria-disabled={pending}
+        onClick={() => {
+          if (pending) return;
+          trigger.current?.focus({ preventScroll: true });
+          setOpen((value) => !value);
+        }}
+        className="market-identity"
       >
-        {signOutPending ? "Signing out…" : "Checking account…"}
-      </span>
-    );
-  }
-
-  if (state.status === "recovering") return null;
-
-  if (state.status !== "signed-in") {
-    const returnTo =
-      ["/cart", "/checkout", "/custom-project"].includes(currentPath) ||
-      currentPath.startsWith("/projects/")
-        ? currentPath + window.location.search
-        : "/dashboard";
-    return (
-      <div
-        className={
-          mobile
-            ? "flex flex-wrap items-center gap-2 px-2"
-            : "relative flex shrink-0 items-center gap-1"
-        }
-      >
-        <a
-          className="market-sign-in"
-          href={authEntry("/login", returnTo)}
-          aria-current={currentPath === "/login" ? "page" : undefined}
-        >
-          Sign In
-        </a>
-        <a
-          href={authEntry("/signup", returnTo)}
-          className="market-create"
-          aria-current={currentPath === "/signup" ? "page" : undefined}
-        >
-          Create Account
-        </a>
-        {signOutError && (
-          <p
-            role="alert"
-            className={
-              mobile
-                ? "basis-full px-1 text-sm text-red-800"
-                : "absolute end-0 top-full z-50 mt-2 w-56 rounded-md border border-line bg-white p-3 text-sm text-red-800 shadow-card"
-            }
-          >
-            {signOutError}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  const links = (
-    <>
-      {mobile && (
-        <div className="flex min-w-0 items-center gap-3 border-b border-line px-3 py-3">
-          <span className="account-initials" aria-hidden="true">
-            {initials(name)}
-          </span>
-          <span className="min-w-0 wrap-anywhere font-display font-semibold">{name}</span>
-        </div>
+        <UserRound size={19} aria-hidden="true" />
+        <span className="hidden min-[32rem]:inline">Account</span>
+        <ChevronDown className="account-chevron size-4" aria-hidden="true" />
+        {signedIn && unread && <span className="account-indicator" aria-hidden="true" />}
+      </button>
+      {pending && (
+        <span className="sr-only" role="status">
+          Checking account…
+        </span>
       )}
-      {workspaceLinks.length > 0 && (
-        <section aria-label="My workspace">
-          {mobile && <h3 className="nav-group-title">My workspace</h3>}
-          {workspaceLinks.map(({ href, label }) => {
-            const Icon = icons[href as keyof typeof icons];
-            return (
+      <div id={menuId} hidden={!open || pending} className="nav-flyout market-account-panel">
+        {signedIn ? (
+          <>
+            {customerLinks.map(({ href, label, icon: Icon }) => (
               <a
                 key={href}
                 href={to(href)}
-                aria-current={currentPath === href ? "page" : undefined}
-                className={
-                  "nav-panel-link account-row " +
-                  (href === "/dashboard/support" ? "account-support" : "")
+                aria-current={
+                  currentPath === href
+                    ? "page"
+                    : href === "/account" && currentPath.startsWith("/account/")
+                      ? "location"
+                      : undefined
                 }
+                className="nav-panel-link account-row"
               >
-                <Icon size={18} strokeWidth={1.65} aria-hidden="true" />
+                <Icon size={19} aria-hidden="true" />
                 {label}
-                {href === "/dashboard/messages" && unread && (
-                  <span className="unread-dot" aria-label="Unread replies" />
-                )}
               </a>
-            );
-          })}
-        </section>
-      )}
-      <section aria-label="Account" className="mt-1">
-        <a
-          href={to(accountLink.href)}
-          aria-current={
-            currentPath === accountLink.href
-              ? "page"
-              : currentPath.startsWith("/account/")
-                ? "location"
-                : undefined
-          }
-          className="nav-panel-link account-row"
-        >
-          <Settings size={18} strokeWidth={1.65} aria-hidden="true" />
-          {accountLink.label}
-        </a>
-        <button
-          type="button"
-          disabled={signOutPending}
-          onClick={() => void signOut()}
-          className="nav-panel-link account-row account-signout w-full disabled:opacity-60"
-        >
-          <LogOut size={18} aria-hidden="true" />
-          {signOutPending ? "Signing out…" : "Sign Out"}
-        </button>
+            ))}
+            <a
+              className="nav-panel-link account-row"
+              href={to("/dashboard/notifications")}
+              aria-current={currentPath === "/dashboard/notifications" ? "page" : undefined}
+            >
+              <Bell size={19} aria-hidden="true" />
+              Notifications
+            </a>
+            {unread && (
+              <a className="nav-panel-link account-row" href={to("/dashboard/messages")}>
+                <Mail size={19} aria-hidden="true" />
+                Unread support replies
+              </a>
+            )}
+            <div className="account-menu-separator">
+              <button
+                type="button"
+                disabled={signOutPending}
+                onClick={() => {
+                  trigger.current?.focus({ preventScroll: true });
+                  void signOut();
+                }}
+                className="nav-panel-link account-row w-full disabled:opacity-60"
+              >
+                <LogOut size={19} aria-hidden="true" />
+                {signOutPending ? "Signing out…" : "Sign out"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <a
+              className="nav-panel-link account-row"
+              href={authEntry("/login", returnTo)}
+              aria-current={currentPath === "/login" ? "page" : undefined}
+            >
+              <LogIn size={19} aria-hidden="true" /> Sign in
+            </a>
+            <a
+              className="nav-panel-link account-row"
+              href={authEntry("/signup", returnTo)}
+              aria-current={currentPath === "/signup" ? "page" : undefined}
+            >
+              <UserRoundPlus size={19} aria-hidden="true" /> Create account
+            </a>
+          </>
+        )}
         {signOutError && (
-          <p role="alert" className="px-3 py-1 text-sm text-red-800">
+          <p role="alert" className="px-3 py-2 text-sm text-red-800">
             {signOutError}
           </p>
         )}
-      </section>
-    </>
-  );
-  if (mobile) return <div>{links}</div>;
-
-  return (
-    <>
-      <a
-        href={to("/dashboard/messages")}
-        className="nav-icon-control relative"
-        aria-label={unread ? "Notifications, unread messages" : "Notifications"}
-      >
-        <Bell size={19} strokeWidth={1.7} aria-hidden="true" />
-        {unread && <span className="unread-dot absolute end-2 top-2" aria-hidden="true" />}
-      </a>
-      <div
-        ref={widget}
-        className="relative min-w-0"
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-        }}
-        onKeyDown={(event) => {
-          if (open && event.key === "Escape") {
-            event.preventDefault();
-            setOpen(false);
-            trigger.current?.focus();
-          }
-        }}
-      >
-        <button
-          ref={trigger}
-          type="button"
-          aria-label="Account"
-          aria-controls={menuId}
-          aria-expanded={open}
-          onClick={(event) => {
-            event.currentTarget.focus({ preventScroll: true });
-            setOpen((value) => !value);
-          }}
-          className="market-identity"
-        >
-          <span className="account-initials" aria-hidden="true">
-            {initials(name)}
-          </span>
-          <span className="min-w-0 truncate">{name}</span>
-          <ChevronDown aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        </button>
-        <div
-          id={menuId}
-          hidden={!open}
-          className="nav-flyout absolute end-0 top-full z-50 mt-2 max-h-[calc(100dvh-6rem)] w-64 overflow-y-auto rounded-lg border border-line bg-white p-2 shadow-panel"
-        >
-          {links}
-        </div>
       </div>
-    </>
+    </div>
   );
 }

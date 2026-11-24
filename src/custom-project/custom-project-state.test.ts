@@ -12,6 +12,8 @@ import {
   validateAttachmentCandidate,
   validateCustomProjectForm,
   validateEngineeringBrief,
+  validateBriefStep,
+  buildWorkspaceBrief,
   type CustomProjectFormState,
 } from "./custom-project-state";
 
@@ -54,7 +56,7 @@ describe("custom-project-state validation", () => {
     expect(errors.category).toBeDefined();
     expect(errors.requirements).toBeDefined();
     expect(errors.expectedFunctionality).toBeDefined();
-    expect(errors.budgetRange).toBeDefined();
+    expect(errors.budgetRange).toBeUndefined();
     expect(errors.targetDeliveryDate).toBeDefined();
     expect(errors.contactName).toBeDefined();
     expect(errors.contactEmail).toBeDefined();
@@ -87,6 +89,29 @@ describe("custom-project-state validation", () => {
     expect(errors.targetDeliveryDate).toMatch(/past/i);
     expect(errors.contactEmail).toMatch(/valid email/i);
     expect(errors.contactPhone).toMatch(/10-digit/i);
+  });
+
+  it("accepts an idea when technical details and budget are unknown", () => {
+    const draft: CustomProjectFormState = {
+      ...emptyCustomProjectForm,
+      classification: "hybrid",
+      title: "Garden monitor",
+      requirements: "Read the soil moisture.",
+      expectedFunctionality: "Avoid overwatering.",
+      timelineChoice: "not-sure",
+      projectPurpose: "Personal",
+      contactName: "Sample Customer",
+      guidance: true,
+      deliverables: [],
+    };
+    for (const step of [0, 1, 2, 3]) expect(validateBriefStep(draft, step)).toEqual({});
+    expect(buildWorkspaceBrief(draft).specification).toMatchObject({
+      targetDeliveryDate: null,
+      briefDetails: { timelineChoice: "not-sure", projectPurpose: "Personal", guidance: true },
+    });
+    expect(
+      validateBriefStep({ ...draft, referenceUrl: "javascript:invalid" }, 0).referenceUrl,
+    ).toBeDefined();
   });
 
   it("filters hardware-only deliverables out for software classification", () => {

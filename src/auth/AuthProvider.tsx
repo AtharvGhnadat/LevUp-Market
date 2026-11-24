@@ -92,6 +92,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const owner = state.status === "signed-in" ? state.user.id : null;
+  const [pushNotice, setPushNotice] = useState("");
+  const [consentVersion, setConsentVersion] = useState(0);
+  useEffect(() => {
+    const changed = () => setConsentVersion((v) => v + 1);
+    window.addEventListener("levup:push-consent", changed);
+    return () => window.removeEventListener("levup:push-consent", changed);
+  }, []);
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void import("@/notifications/browser")
+      .then(async (browser) => {
+        if (!active || !browser.deviceEnabled(owner) || !(await browser.pushSupported()) || !active)
+          return;
+        unsubscribe = browser.listenForPush(() => {
+          if (active) {
+            setPushNotice(owner);
+            window.dispatchEvent(new Event("levup:notification"));
+          }
+        });
+        await browser.refreshDevice(owner);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [owner, consentVersion]);
+
   async function signOut() {
     if (signingOut.current) return;
     signingOut.current = true;
@@ -99,6 +130,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignOutError("");
     try {
       const { getSupabaseClient } = await import("@/lib/supabase");
+      if (owner) {
+        try {
+          const browser = await import("@/notifications/browser");
+          if (browser.deviceEnabled(owner)) await browser.disableDevice(owner);
+        } catch {
+          /* Sign-out remains available if push or the network is unavailable. */
+        }
+      }
       const { error } = await getSupabaseClient().auth.signOut({ scope: "local" });
       if (error) throw error;
       setRecoveryAccount(null);
@@ -126,6 +165,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={{ state, signOut, signOutPending, signOutError }}>
       {children}
+      {owner && pushNotice === owner && (
+        <aside
+          role="status"
+          className="fixed bottom-4 right-4 z-50 rounded-md border border-line bg-white p-4 shadow-md"
+        >
+          <a className="workspace-link" href={to("/dashboard/notifications")}>
+            View your workspace update
+          </a>
+          <button className="ms-3 min-h-11" onClick={() => setPushNotice("")}>
+            Dismiss
+          </button>
+        </aside>
+      )}
     </AuthContext.Provider>
   );
 }

@@ -1,18 +1,40 @@
+import { BookOpen, FileCode2, Headphones, HelpCircle, type LucideIcon } from "lucide-react";
 import { categories } from "./categories";
 
 export type NavLink = { label: string; href: string };
 
+export type ResourceLink = {
+  label: string;
+  href: string;
+  description: string;
+  icon: LucideIcon;
+};
+
 /** Routes follow the PRD route inventory (section 10) where one exists. */
-export const resourceLinks = [
+export const resourceLinks: ResourceLink[] = [
   {
     href: "/resources/project-guidelines",
-    label: "Project guide",
-    description: "Choose a project, compare packages and prepare a custom brief.",
+    label: "Project Guides",
+    description: "Learn, select, and build engineering projects",
+    icon: BookOpen,
+  },
+  {
+    href: "/resources/documentation",
+    label: "Documentation",
+    description: "Technical files, setup and implementation",
+    icon: FileCode2,
   },
   {
     href: "/faq",
-    label: "Customer FAQs",
-    description: "Answers about sign-in, requests, hardware addresses and your cart.",
+    label: "Help Center",
+    description: "Purchases, downloads, accounts, refunds",
+    icon: HelpCircle,
+  },
+  {
+    href: "/dashboard/support",
+    label: "Contact Support",
+    description: "Get assistance from the engineering team",
+    icon: Headphones,
   },
 ];
 
@@ -24,9 +46,11 @@ export const projectCategoryLinks = categories.map(({ slug, name }) => ({
   href: `/projects?category=${slug}`,
 }));
 
+export const howItWorksHref = "/#how-it-works";
+
 export const primaryNav: NavLink[] = [
   { label: "Custom development", href: "/custom-project" },
-  { label: "How it works", href: "/#how-it-works" },
+  { label: "How it works", href: howItWorksHref },
 ];
 
 export function currentProjectLink(path: string, search: string): string | undefined {
@@ -42,30 +66,33 @@ export const footerGroups: Array<{ title: string; links: NavLink[] }> = [
     title: "Explore",
     links: [
       { label: "All Projects", href: "/projects" },
-      { label: "Categories", href: "/#categories" },
-      { label: "Custom Projects", href: "/custom-project" },
-      { label: "How It Works", href: "/how-it-works" },
-      { label: "Pricing & Packages", href: "/pricing" },
-    ],
-  },
-  { title: "Resources", links: resourceLinks },
-  {
-    title: "Company",
-    links: [
-      { label: "About LevUp Projects", href: "/about" },
-      { label: "Contact Us", href: "/contact" },
-      { label: "Careers", href: "/careers" },
+      { label: "Project Categories", href: "/#categories" },
+      { label: "Custom Development", href: "/custom-project" },
+      { label: "How It Works", href: howItWorksHref },
     ],
   },
   {
-    title: "Policies",
+    title: "Support",
     links: [
+      { label: "Contact Support", href: "/dashboard/support" },
+      { label: "Help Center", href: "/faq" },
+      { label: "Project Guides", href: "/resources/project-guidelines" },
+      { label: "Documentation", href: "/resources/documentation" },
+    ],
+  },
+  {
+    title: "Company & Policies",
+    links: [
+      { label: "About LevUp", href: "/about" },
       { label: "Terms of Service", href: "/terms" },
       { label: "Privacy Policy", href: "/privacy" },
-      { label: "Refund & Cancellation", href: "/refund-policy" },
-      { label: "Shipping & Returns", href: "/shipping-policy" },
-      { label: "Project Licensing", href: "/license" },
-      { label: "Academic Use Policy", href: "/academic-use" },
+      { label: "Refund Policy", href: "/refund-policy" },
     ],
   },
+];
+
+export const footerPolicyLinks: NavLink[] = [
+  { label: "Terms of Service", href: "/terms" },
+  { label: "Privacy Policy", href: "/privacy" },
+  { label: "Refund Policy", href: "/refund-policy" },
 ];

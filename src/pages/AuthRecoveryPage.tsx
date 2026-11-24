@@ -1,3 +1,4 @@
+import { Lock, Mail } from "lucide-react";
 import { useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthField, AuthNotice } from "@/components/auth/AuthFields";
@@ -25,7 +26,7 @@ const inboxGuide = {
     "Use the same browser that requested the email. If the link has expired, request a new one.",
 };
 
-export function ForgotPasswordPage() {
+export function ForgotPasswordPage({ confirmation = false }: { confirmation?: boolean }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const configured = isSupabaseConfigured();
@@ -34,14 +35,22 @@ export function ForgotPasswordPage() {
     async ({ email }) => {
       setError("");
       try {
-        const { error: failure } = await getSupabaseClient().auth.resetPasswordForEmail(
-          email.trim(),
-          { redirectTo: authCallbackUrl("/reset-password") },
-        );
-        if (failure && (failure.status ?? 0) >= 500) {
-          setError(
-            authErrorMessage(failure, "We couldn't request a reset link. Please try again."),
-          );
+        const auth = getSupabaseClient().auth;
+        const address = email.trim();
+        const { error: failure } = confirmation
+          ? await auth.resend({
+              type: "signup",
+              email: address,
+              options: { emailRedirectTo: authCallbackUrl("/auth/callback") },
+            })
+          : await auth.resetPasswordForEmail(address, {
+              redirectTo: authCallbackUrl("/reset-password"),
+            });
+        if (
+          failure &&
+          (failure.status === 429 || failure.status === 0 || (failure.status ?? 0) >= 500)
+        ) {
+          setError(authErrorMessage(failure, "We couldn't send a link. Please try again."));
           return;
         }
         setSubmitted(true);
@@ -53,22 +62,32 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title={submitted ? "Check your inbox" : "Reset your password"}
+      title={
+        submitted
+          ? "Check your inbox"
+          : confirmation
+            ? "Resend confirmation"
+            : "Reset your password"
+      }
       description={
         submitted
           ? "Look for a message from LevUp."
-          : "Enter your account email to request a password reset link."
+          : confirmation
+            ? "Enter the email you used to create your account."
+            : "Enter your account email to request a password reset link."
       }
       guide={inboxGuide}
     >
       {submitted ? (
         <>
           <AuthNotice>
-            If an account uses this address, we’ll send a password reset link.
+            {confirmation
+              ? "If this address can receive a confirmation link, we?ll send one shortly."
+              : "If an account uses this address, we?ll send a password reset link."}
           </AuthNotice>
-          <ButtonLink href={to("/login")} variant="ink" className="mt-5">
-            Back to Sign In
-          </ButtonLink>
+          <Button className="mt-4" variant="outline" onClick={() => setSubmitted(false)}>
+            Use another email
+          </Button>
         </>
       ) : (
         <form
@@ -85,26 +104,19 @@ export function ForgotPasswordPage() {
             name="email"
             label="Email address"
             type="email"
+            icon={Mail}
             autoComplete="email"
             required
             error={errors.email}
           />
-          <div className="flex flex-wrap items-center gap-4">
-            <Button
-              type="submit"
-              variant="ink"
-              className="min-h-12 font-sans"
-              disabled={pending || !configured}
-            >
-              {pending ? "Sending…" : "Send reset link"}
-            </Button>
-            <a
-              href={to("/login")}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-volt-text underline underline-offset-3"
-            >
-              Back to Sign In
-            </a>
-          </div>
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full"
+            disabled={pending || !configured}
+          >
+            {pending ? "Sending?" : confirmation ? "Send confirmation link" : "Send reset link"}
+          </Button>
         </form>
       )}
     </AuthLayout>
@@ -121,7 +133,7 @@ export function ResetPasswordPage() {
     setError("");
     setReturnPending(true);
     try {
-      const { error: failure } = await getSupabaseClient().auth.signOut({ scope: "local" });
+      const { error: failure } = await getSupabaseClient().auth.signOut({ scope: "global" });
       if (failure) throw failure;
       setRecoveryAccount(null);
       window.location.replace(to("/login?reason=reset"));
@@ -142,8 +154,14 @@ export function ResetPasswordPage() {
       if (link.status !== "ready") return;
       try {
         const auth = getSupabaseClient().auth;
-        const verified = await auth.getUser();
-        if (verified.error || verified.data.user?.id !== link.userId) {
+        const session = await auth.getSession();
+        const verified = await auth.getUser(link.accessToken);
+        if (
+          session.error ||
+          session.data.session?.access_token !== link.accessToken ||
+          verified.error ||
+          verified.data.user?.id !== link.userId
+        ) {
           setError("This recovery session is no longer valid. Request a new link.");
           return;
         }
@@ -175,7 +193,7 @@ export function ResetPasswordPage() {
       {link.status === "invalid" && (
         <>
           <AuthNotice error>This password reset link is invalid or expired.</AuthNotice>
-          <ButtonLink href={to("/forgot-password")} variant="ink" className="mt-5">
+          <ButtonLink href={to("/forgot-password")} variant="primary" className="mt-5">
             Request a new link
           </ButtonLink>
         </>
@@ -185,7 +203,7 @@ export function ResetPasswordPage() {
           <div className="space-y-4">
             <AuthNotice>Your password was updated.</AuthNotice>
             {error && <AuthNotice error>{error}</AuthNotice>}
-            <Button variant="ink" onClick={() => void returnToLogin()} disabled={returnPending}>
+            <Button variant="primary" onClick={() => void returnToLogin()} disabled={returnPending}>
               {returnPending ? "Finishing…" : "Return to Sign In"}
             </Button>
           </div>
@@ -201,6 +219,7 @@ export function ResetPasswordPage() {
               name="password"
               label="New password"
               type="password"
+              icon={Lock}
               autoComplete="new-password"
               required
               hint={passwordHint}
@@ -210,11 +229,17 @@ export function ResetPasswordPage() {
               name="confirmation"
               label="Confirm password"
               type="password"
+              icon={Lock}
               autoComplete="new-password"
               required
               error={errors.confirmation}
             />
-            <Button type="submit" variant="ink" className="min-h-12 font-sans" disabled={pending}>
+            <Button
+              type="submit"
+              variant="primary"
+              className="min-h-12 font-sans"
+              disabled={pending}
+            >
               {pending ? "Updating…" : "Update password"}
             </Button>
           </form>
@@ -244,15 +269,11 @@ export function AuthCallbackPage() {
       {state.status === "invalid" ? (
         <>
           <AuthNotice error>
-            This confirmation link is invalid or expired. Use the latest link from your inbox or try
-            creating your account again.
+            This confirmation link is invalid or expired. Request a fresh link below.
           </AuthNotice>
           <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink href={to("/signup")} variant="ink">
-              Create Account
-            </ButtonLink>
-            <ButtonLink href={to("/login")} variant="outline">
-              Sign In
+            <ButtonLink href={to("/resend-confirmation")} variant="primary">
+              Resend confirmation
             </ButtonLink>
           </div>
         </>
