@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fixtureEmail, fixtureName, fixturePassword, mockAuth, seedSession } from "./auth-fixture";
+import { mockCatalog } from "./catalog-fixture";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://images.unsplash.com/**", (route) => route.abort());
@@ -53,7 +54,10 @@ test("remembering an email requires a successful opt-in and can be cleared on th
   await main.getByLabel("Password", { exact: true }).fill(fixturePassword);
   await main.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto("/account");
+  await page
+    .getByRole("navigation", { name: "Workspace" })
+    .getByRole("link", { name: "Account settings" })
+    .click();
   await main.getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/create-account");
@@ -229,11 +233,11 @@ test("mobile Account menu reports failed sign-out and restores focus", async ({ 
 
 test("signed-out account redirects and sign in preserves the selected cart", async ({ page }) => {
   await mockAuth(page);
+  await mockCatalog(page);
   await page.goto("/account");
   await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
-  await page.goto("/projects/esp32-smart-irrigation-system");
-  await page.getByRole("radio", { name: /Premium/ }).check();
-  await page.getByRole("checkbox", { name: /Hardware Kit/ }).check();
+  await page.goto("/projects/esp32-smart-irrigation-controller");
+  await page.getByRole("radio", { name: /Ultimate/ }).check();
   await page.getByRole("button", { name: "Add to Cart" }).click();
   await page.goto("/login?next=%2Fcart");
   await page.getByLabel("Email address").fill(fixtureEmail);
@@ -241,10 +245,10 @@ test("signed-out account redirects and sign in preserves the selected cart", asy
   await page.getByRole("main").getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByRole("banner").getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
-  await expect(page.getByRole("main").getByText("Premium", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByText("₹10,398", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Ultimate", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("₹7,999", { exact: true }).first()).toBeVisible();
   await expect(
-    page.getByRole("main").getByRole("link", { name: "Smart Irrigation System using ESP32" }),
+    page.getByRole("main").getByRole("link", { name: "ESP32 Smart Irrigation Controller" }),
   ).toBeVisible();
 });
 

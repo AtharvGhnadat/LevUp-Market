@@ -26,6 +26,8 @@ import {
 import { useCustomerData } from "@/workspace/use-customer-data";
 import { ProfileChecklist } from "./CustomerSettings";
 import { ticketPath } from "@/resources/model";
+import { ResourceLink } from "@/components/layout/ResourceLink";
+import { SupportRequestForm } from "./resources/SupportRequestForm";
 
 function orderUrl(id: string) {
   return "/dashboard/orders?" + new URLSearchParams({ order: id });
@@ -392,91 +394,81 @@ export function CustomerSupport({
   const [confirmation, setConfirmation] = useState("");
   const params = new URLSearchParams(window.location.search);
   const deletion = params.get("topic") === "deletion";
-  const orderId = params.get("order");
-  const topicParam = params.get("topic");
-  const defaultTopic = deletion
-    ? "Account deletion"
-    : orderId || topicParam === "order"
-      ? "Order or project"
-      : topicParam === "custom"
-        ? "Custom request"
-        : "Account";
-  const defaultSubject = deletion
-    ? "Account deletion review"
-    : orderId
-      ? `Order ${orderId} inquiry`
-      : (params.get("subject") ?? "");
   return (
     <div className="space-y-8">
-      <section>
-        <SectionTitle>{deletion ? "Request account deletion" : "New support request"}</SectionTitle>
-        {confirmation && (
-          <div
-            className="form-confirmation flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
-            role="status"
-          >
-            <span>{confirmation}</span>
-            <a
-              href={to("/dashboard/messages")}
-              className="inline-flex items-center gap-1 font-semibold text-volt-action hover:underline shrink-0 text-xs"
+      {deletion ? (
+        <section>
+          <SectionTitle>Request account deletion</SectionTitle>
+          {confirmation && (
+            <div
+              className="form-confirmation flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+              role="status"
             >
-              <span>View replies in Messages</span>
-              <ArrowRight size={13} aria-hidden="true" />
-            </a>
-          </div>
-        )}
-        <SettingsForm
-          key={requestId}
-          saveLabel="Send request"
-          onSave={async (f) => {
-            await createTicket(
-              requestId,
-              String(f.get("topic")),
-              String(f.get("subject")).trim(),
-              String(f.get("body")).trim(),
-              (ticketHistory ? String(f.get("order") ?? "") : orderId) || undefined,
-            );
-            setConfirmation("Your request was recorded. Replies will appear in Messages.");
-            setRequestId(crypto.randomUUID());
-            query.retry();
-          }}
-        >
-          <label className="field-label">
-            Topic
-            <select name="topic" className="workspace-input" defaultValue={defaultTopic}>
-              {ticketTopics.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          {ticketHistory && <SupportOrderField owner={owner} initialOrder={orderId} />}
-          <Field
-            label="Subject"
-            name="subject"
-            required
-            minLength={3}
-            maxLength={120}
-            defaultValue={defaultSubject}
-          />
-          <label className="field-label">
-            How can we help?
-            <textarea
-              name="body"
+              <span>{confirmation}</span>
+              <a
+                href={to("/dashboard/messages")}
+                className="inline-flex items-center gap-1 font-semibold text-volt-action hover:underline shrink-0 text-xs"
+              >
+                <span>View replies in Messages</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </a>
+            </div>
+          )}
+          <SettingsForm
+            key={requestId}
+            saveLabel="Send request"
+            onSave={async (f) => {
+              await createTicket(
+                requestId,
+                String(f.get("topic")),
+                String(f.get("subject")).trim(),
+                String(f.get("body")).trim(),
+              );
+              setConfirmation("Your request was recorded. Replies will appear in Messages.");
+              setRequestId(crypto.randomUUID());
+              query.retry();
+            }}
+          >
+            <label className="field-label">
+              Topic
+              <select name="topic" className="workspace-input" defaultValue="Account deletion">
+                {ticketTopics.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            <Field
+              label="Subject"
+              name="subject"
               required
-              minLength={10}
-              maxLength={2000}
-              rows={4}
-              className="workspace-input"
+              minLength={3}
+              maxLength={120}
+              defaultValue="Account deletion review"
             />
-          </label>
-          {deletion && (
+            <label className="field-label">
+              How can we help?
+              <textarea
+                name="body"
+                required
+                minLength={10}
+                maxLength={2000}
+                rows={4}
+                className="workspace-input"
+              />
+            </label>
             <p className="text-sm text-muted">
               This sends a request for an ownership and retention review. Your account stays active
               during review.
             </p>
-          )}
-        </SettingsForm>
-      </section>
+          </SettingsForm>
+        </section>
+      ) : ticketHistory ? (
+        <ResourceLink href="/resources/support" className="workspace-link">
+          Open a support ticket <ArrowRight size={15} aria-hidden="true" />
+        </ResourceLink>
+      ) : (
+        <SupportRequestForm key={owner} owner={owner} search={window.location.search} />
+      )}
       <section>
         <SectionTitle>Your support requests</SectionTitle>
         <DataView {...query}>
@@ -493,7 +485,9 @@ export function CustomerSupport({
                         {dateLabel(t.created_at)} · {t.topic}
                       </p>
                       <p className="mt-2 whitespace-pre-line wrap-anywhere">{t.body}</p>
-                      <TextLink href={ticketPath + "/" + t.id}>View conversation</TextLink>
+                      <ResourceLink className="workspace-link" href={ticketPath + "/" + t.id}>
+                        View conversation <ArrowRight size={15} aria-hidden="true" />
+                      </ResourceLink>
                     </details>
                   </li>
                 ))}
@@ -505,34 +499,5 @@ export function CustomerSupport({
         </DataView>
       </section>
     </div>
-  );
-}
-
-function SupportOrderField({
-  owner,
-  initialOrder,
-}: {
-  owner: string;
-  initialOrder: string | null;
-}) {
-  const query = useCustomerData(owner, loadOrders);
-  return (
-    <DataView {...query}>
-      {(orders) =>
-        orders.length > 0 && (
-          <label className="field-label">
-            Related order (optional)
-            <select name="order" className="workspace-input" defaultValue={initialOrder ?? ""}>
-              <option value="">No order</option>
-              {orders.map((order) => (
-                <option value={order.id} key={order.id}>
-                  {order.id} · {dateLabel(order.created_at)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )
-      }
-    </DataView>
   );
 }

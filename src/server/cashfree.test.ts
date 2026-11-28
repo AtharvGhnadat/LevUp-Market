@@ -5,8 +5,10 @@ import {
   createCashfreeOrder,
   getCashfreeBaseUrl,
   isCashfreePaymentsEnabled,
+  resolveAuthoritativeOrder,
   verifyCashfreeOrder,
 } from "./cashfree";
+import { resetSupabaseAdminClientForTesting, isSupabaseAdminConfigured } from "./supabase-admin";
 
 describe("Cashfree PG Server Service", () => {
   beforeEach(() => {
@@ -251,5 +253,75 @@ describe("Cashfree PG Server Service", () => {
     expect(res1.payment_session_id).toBe("session_mock_12345");
     expect(res2.payment_session_id).toBe("session_mock_12345");
     expect(mockFetch).toHaveBeenCalledOnce(); // Only 1 provider call made!
+  });
+
+  it("rejects duplicate projects and validates DB package pricing + snapshots when Supabase admin is configured", async () => {
+    expect(() =>
+      calculateAuthoritativeTotal({
+        items: [
+          { slug: "smart-irrigation-system-using-esp32", packageName: "Pro" },
+          { slug: "smart-irrigation-system-using-esp32", packageName: "Elite" },
+        ],
+      }),
+    ).toThrow(/Duplicate project/i);
+
+    resetSupabaseAdminClientForTesting();
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
+    expect(isSupabaseAdminConfigured()).toBe(true);
+
+    const mockSupabaseFetch = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/rpc/validate_project_selection")) {
+        return new Response(
+          JSON.stringify({
+            subtotalPaise: 689900,
+            items: [
+              {
+                projectId: "PRJ-IRR-01",
+                projectSlug: "esp32-smart-irrigation-controller",
+                projectTitle: "ESP32 Smart Irrigation Controller",
+                packageId: "11000001-0000-4000-8000-000000000002",
+                packageName: "Elite",
+                deliveryMethod: "hybrid",
+                unitPricePaise: 449900,
+                deliveryFeePaise: 240000,
+                lineTotalPaise: 689900,
+                packageSnapshot: {
+                  editionName: "Elite",
+                  supportDays: 30,
+                  deliveryMethod: "hybrid",
+                },
+              },
+            ],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      }
+      return new Response(JSON.stringify({ message: "unexpected request" }), { status: 404 });
+    });
+    vi.stubGlobal("fetch", mockSupabaseFetch);
+
+    const validated = await resolveAuthoritativeOrder({
+      items: [
+        {
+          slug: "esp32-smart-irrigation-controller",
+          packageId: "11000001-0000-4000-8000-000000000002",
+          deliveryMethod: "hybrid",
+        },
+      ],
+    });
+
+    expect(validated.totalPaise).toBe(689900);
+    expect(validated.totalRupees).toBe(6899);
+    expect(validated.validatedLines[0].packageSnapshot).toMatchObject({
+      editionName: "Elite",
+      deliveryMethod: "hybrid",
+    });
+
+    resetSupabaseAdminClientForTesting();
   });
 });

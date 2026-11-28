@@ -1,15 +1,17 @@
 import { Lock, Mail } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthField, AuthNotice } from "@/components/auth/AuthFields";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { to } from "@/lib/routes";
+import { replaceAppLocation, to } from "@/lib/routes";
 import {
   authCallbackUrl,
   consumeAuthDestination,
-  setRecoveryAccount,
+  isRecoverySession,
+  setRecoverySession,
 } from "@/auth/auth-navigation";
+import { readSessionId, verifyCustomerSession } from "@/auth/verify-session";
 import {
   authErrorMessage,
   confirmationError,
@@ -82,8 +84,8 @@ export function ForgotPasswordPage({ confirmation = false }: { confirmation?: bo
         <>
           <AuthNotice>
             {confirmation
-              ? "If this address can receive a confirmation link, we?ll send one shortly."
-              : "If an account uses this address, we?ll send a password reset link."}
+              ? "If this address can receive a confirmation link, we’ll send one shortly."
+              : "If an account uses this address, we’ll send a password reset link."}
           </AuthNotice>
           <Button className="mt-4" variant="outline" onClick={() => setSubmitted(false)}>
             Use another email
@@ -115,7 +117,7 @@ export function ForgotPasswordPage({ confirmation = false }: { confirmation?: bo
             className="w-full"
             disabled={pending || !configured}
           >
-            {pending ? "Sending?" : confirmation ? "Send confirmation link" : "Send reset link"}
+            {pending ? "Sending…" : confirmation ? "Send confirmation link" : "Send reset link"}
           </Button>
         </form>
       )}
@@ -128,18 +130,27 @@ export function ResetPasswordPage() {
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [error, setError] = useState("");
   const [returnPending, setReturnPending] = useState(false);
+  const returning = useRef(false);
 
   async function returnToLogin() {
+    if (returning.current || link.status !== "ready") return;
+    returning.current = true;
     setError("");
     setReturnPending(true);
     try {
-      const { error: failure } = await getSupabaseClient().auth.signOut({ scope: "global" });
-      if (failure) throw failure;
-      setRecoveryAccount(null);
-      window.location.replace(to("/login?reason=reset"));
+      const auth = getSupabaseClient().auth;
+      const { data, error: sessionError } = await auth.getSession();
+      if (sessionError) throw sessionError;
+      if (data.session && readSessionId(data.session) === link.sessionId) {
+        const { error: failure } = await auth.signOut({ scope: "global" });
+        if (failure) throw failure;
+      }
+      if (isRecoverySession(link.sessionId)) setRecoverySession(null);
+      replaceAppLocation(to("/login?reason=reset"));
     } catch {
       setError("Your password was updated. We couldn't close the recovery session. Try again.");
     } finally {
+      returning.current = false;
       setReturnPending(false);
     }
   }
@@ -154,13 +165,20 @@ export function ResetPasswordPage() {
       if (link.status !== "ready") return;
       try {
         const auth = getSupabaseClient().auth;
-        const session = await auth.getSession();
-        const verified = await auth.getUser(link.accessToken);
+        const { data, error: sessionError } = await auth.getSession();
+        const session = data.session;
+        if (sessionError || !session || readSessionId(session) !== link.sessionId) {
+          setError("This recovery session is no longer valid. Request a new link.");
+          return;
+        }
+        const verified = await verifyCustomerSession(auth, session);
+        const latest = await auth.getSession();
         if (
-          session.error ||
-          session.data.session?.access_token !== link.accessToken ||
-          verified.error ||
-          verified.data.user?.id !== link.userId
+          verified.status !== "signed-in" ||
+          verified.user.id !== link.userId ||
+          !latest.data.session ||
+          latest.data.session.user.id !== link.userId ||
+          readSessionId(latest.data.session) !== link.sessionId
         ) {
           setError("This recovery session is no longer valid. Request a new link.");
           return;
@@ -249,8 +267,7 @@ export function ResetPasswordPage() {
 }
 
 function continueAfterConfirmation() {
-  setRecoveryAccount(null);
-  window.location.replace(to(consumeAuthDestination()));
+  replaceAppLocation(to(consumeAuthDestination()));
 }
 
 export function AuthCallbackPage() {

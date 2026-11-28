@@ -10,11 +10,13 @@ const returnPaths = new Set([
   "/checkout",
   "/custom-project",
   "/projects",
+  "/resources/support",
   ticketPath,
   ...staffPaths,
 ]);
 const returnStorageKey = "levup-auth-return-v1";
-const recoveryStorageKey = "levup-auth-recovery-v1";
+const recoveryStorageKey = "levup-auth-recovery-v2";
+const legacyRecoveryStorageKey = "levup-auth-recovery-v1";
 const returnLifetime = 60 * 60 * 1000;
 
 export function safeAuthDestination(value: string | null): string {
@@ -96,18 +98,28 @@ export function consumeAuthDestination(): string {
   return defaultDestination;
 }
 
-export function setRecoveryAccount(userId: string | null) {
+export function setRecoverySession(sessionId: string | null) {
   try {
-    if (userId) window.localStorage.setItem(recoveryStorageKey, userId);
+    if (sessionId) window.localStorage.setItem(recoveryStorageKey, sessionId);
     else window.localStorage.removeItem(recoveryStorageKey);
+    window.localStorage.removeItem(legacyRecoveryStorageKey);
   } catch {
     // A blocked storage API cannot invalidate the provider's current session.
   }
 }
 
-export function isRecoveryAccount(userId: string): boolean {
+export function isRecoverySession(sessionId: string | null, restoredUserId?: string): boolean {
+  if (!sessionId) return false;
   try {
-    return window.localStorage.getItem(recoveryStorageKey) === userId;
+    if (window.localStorage.getItem(recoveryStorageKey) === sessionId) return true;
+    if (
+      restoredUserId &&
+      window.localStorage.getItem(legacyRecoveryStorageKey) === restoredUserId
+    ) {
+      setRecoverySession(sessionId);
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

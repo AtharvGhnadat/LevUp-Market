@@ -5,20 +5,21 @@ import {
   signInWithGoogle,
 } from "@/auth/google-sign-in";
 import { ArrowRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GoogleIcon } from "@/components/brand/GoogleIcon";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthField, AuthNotice } from "@/components/auth/AuthFields";
 import { Button } from "@/components/ui/Button";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { to } from "@/lib/routes";
+import { replaceAppLocation, to } from "@/lib/routes";
 import {
   authCallbackUrl,
   authEntry,
   rememberAuthDestination,
   safeAuthDestination,
-  setRecoveryAccount,
 } from "@/auth/auth-navigation";
+import { timeAuthOperation } from "@/auth/auth-timing";
+import { CustomerSessionError, requireCustomerSession } from "@/auth/verify-session";
 import {
   authErrorMessage,
   confirmationError,
@@ -57,6 +58,8 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
   );
   const { state } = useAuth();
   const [googlePending, setGooglePending] = useState(false);
+  const inFlight = useRef(false);
+  const resending = useRef(false);
   const configured = isSupabaseConfigured();
   const [googleProvider, setGoogleProvider] = useState<"enabled" | "disabled" | "unknown">(
     "unknown",
@@ -98,19 +101,22 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
     }),
     async (values) => {
       setError("");
+      setNeedsConfirmation(false);
       try {
         const auth = getSupabaseClient().auth;
         const email = values.email.trim();
         if (signup) {
           rememberAuthDestination(destination);
-          const { data, error: failure } = await auth.signUp({
-            email,
-            password: values.password,
-            options: {
-              data: { full_name: values.name.trim() },
-              emailRedirectTo: authCallbackUrl("/auth/callback"),
-            },
-          });
+          const { data, error: failure } = await timeAuthOperation("signup.request", () =>
+            auth.signUp({
+              email,
+              password: values.password,
+              options: {
+                data: { full_name: values.name.trim() },
+                emailRedirectTo: authCallbackUrl("/auth/callback"),
+              },
+            }),
+          );
           if (failure) {
             if (
               failure.code === "user_already_exists" ||
@@ -125,16 +131,16 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
             }
             return;
           }
-          if (!data.session || !data.user?.email_confirmed_at) {
+          if (!data.session || !data.user?.email_confirmed_at || data.user.is_anonymous) {
             if (data.session) await auth.signOut({ scope: "local" });
             setEmailSentTo(email);
             return;
           }
+          await requireCustomerSession(auth, data.session);
         } else {
-          const { data, error: failure } = await auth.signInWithPassword({
-            email,
-            password: values.password,
-          });
+          const { data, error: failure } = await timeAuthOperation("password.request", () =>
+            auth.signInWithPassword({ email, password: values.password }),
+          );
           if (failure) {
             setNeedsConfirmation(failure.code === "email_not_confirmed");
             setError(
@@ -153,34 +159,41 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
             );
             return;
           }
+          await requireCustomerSession(auth, data.session);
+          rememberEmail(values.rememberEmail ? email : "");
         }
-        if (!signup) rememberEmail(values.rememberEmail ? email : "");
-        setRecoveryAccount(null);
-        window.location.replace(to(destination));
-      } catch {
-        setError("We couldn't reach account services. Please try again.");
+        replaceAppLocation(to(destination));
+      } catch (failure) {
+        setError(
+          failure instanceof CustomerSessionError
+            ? "We couldn’t verify your session. Please sign in again."
+            : "We couldn't reach account services. Please try again.",
+        );
       }
     },
+    inFlight,
   );
 
   async function continueWithGoogle() {
-    if (pending || googlePending || googleDisabled) return;
+    if (inFlight.current || !configured || googleDisabled) return;
+    inFlight.current = true;
     setError("");
     setNeedsConfirmation(false);
     setGooglePending(true);
     try {
       await signInWithGoogle();
-      setRecoveryAccount(null);
-      window.location.replace(to(destination));
+      replaceAppLocation(to(destination));
     } catch (failure) {
       setError(googleErrorMessage(failure));
     } finally {
+      inFlight.current = false;
       setGooglePending(false);
     }
   }
 
   async function resend() {
-    if (resendPending) return;
+    if (resending.current) return;
+    resending.current = true;
     setError("");
     setResendNotice("");
     setResendPending(true);
@@ -202,6 +215,7 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
     } catch {
       setError("We couldn't reach account services. Please try again.");
     } finally {
+      resending.current = false;
       setResendPending(false);
     }
   }
@@ -252,7 +266,7 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
         signup ? "Set up your LevUp Projects account." : "Continue to your LevUp Projects account."
       }
     >
-      {state.status === "loading" ? (
+      {state.status === "loading" && !pending && !googlePending ? (
         <AuthNotice>Checking your session…</AuthNotice>
       ) : state.status === "signed-in" ? (
         <AuthNotice>
@@ -266,12 +280,7 @@ export function AuthCredentialsPage({ mode }: { mode: "login" | "signup" }) {
         </AuthNotice>
       ) : (
         <form
-          onSubmit={(event) => {
-            setError("");
-            setNeedsConfirmation(false);
-            if (googlePending) event.preventDefault();
-            else void onSubmit(event);
-          }}
+          onSubmit={(event) => void onSubmit(event)}
           noValidate
           aria-busy={pending || googlePending}
           className={signup ? "credential-form auth-signup-form" : "credential-form"}

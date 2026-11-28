@@ -8,13 +8,13 @@ export function FeaturedProjectCard({ project }: { project: DemoProject }) {
   const href = to(`/projects/${project.slug}`);
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-card transition-[transform,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-volt-action/60 hover:shadow-card-hover">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-card transition-[transform,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-volt-action/60 hover:shadow-card-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-volt-action">
       {/* Card Image with category tag */}
       <div className="relative aspect-[16/10] overflow-hidden bg-mineral">
         <img
           src={unsplash(project.imageId, 600)}
           srcSet={unsplashSrcSet(project.imageId, [400, 600, 900])}
-          sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw"
+          sizes="(min-width:84.25rem) 19rem, (min-width:64rem) calc(25vw - 2.125rem), (min-width:40rem) calc(50vw - 2.75rem), calc(100vw - 2.5rem)"
           alt={project.imageAlt}
           loading="lazy"
           decoding="async"

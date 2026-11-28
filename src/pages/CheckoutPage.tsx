@@ -109,7 +109,9 @@ function CashfreeCheckout({ items: checkoutItems }: { items: CartItem[] }) {
         orderAmount: totalRupees,
         items: checkoutItems.map((item) => ({
           slug: item.slug,
+          packageId: item.configuration?.packageId,
           packageName: item.configuration?.packageName,
+          deliveryMethod: item.configuration?.deliveryMethod,
           addOnIds: item.configuration?.selectedAddOnIds,
         })),
         customerDetails: {
@@ -304,8 +306,13 @@ function CashfreeCheckout({ items: checkoutItems }: { items: CartItem[] }) {
                           {item.title}
                         </h3>
                         <span className="mt-0.5 inline-block rounded-sm bg-mineral px-2 py-0.5 font-mono text-[0.6875rem] text-muted">
-                          {item.configuration?.packageName || "Standard Package"}
+                          {item.configuration?.packageName || "Elite"}
                         </span>
+                        {item.configuration?.deliveryMethodLabel && (
+                          <span className="mt-0.5 ml-1.5 inline-block rounded-sm bg-mineral-deep px-2 py-0.5 text-[0.6875rem] text-muted">
+                            {item.configuration.deliveryMethodLabel}
+                          </span>
+                        )}
                       </div>
                       <span className="font-display text-sm font-semibold text-alloy tabular-nums">
                         {formatPrice(

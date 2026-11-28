@@ -19,15 +19,15 @@ This project uses [Semantic Versioning 2.0.0](https://semver.org/): `MAJOR.MINOR
 
 ## Planned Release Milestones
 
-| Version  | Milestone                                                                               | Status                                                                             |
-| -------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `v0.1.0` | Engineering foundation complete: CI, linting, testing, logging infrastructure on `main` | Merge candidate (PR #1 open against `main`)                                        |
-| `v0.2.0` | Storefront design, Stage E custom requisition, Supabase schema, Cashfree sandbox (Vite) | After foundation, design and Stage E integration and confirmed credential rotation |
-| `v0.3.0` | Next.js App Router migration complete with full visual parity and SSR                   | Planned roadmap phase                                                              |
-| `v0.4.0` | Live Cashfree payments & transactional order fulfillment (merchant rotation verified)   | Blocked on confirmed credential rotation                                           |
-| `v0.5.0` | Customer dashboard complete                                                             | Customer workspace in feature review. Hosted release verification is pending.      |
-| `v0.6.0` | Admin portal complete                                                                   | Planned roadmap phase                                                              |
-| `v1.0.0` | First production release: all PRD features, security review, load tested                | Planned production milestone                                                       |
+| Version  | Milestone                                                                               | Status                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `v0.1.0` | Engineering foundation complete: CI, linting, testing, logging infrastructure on `main` | Merge candidate (PR #1 open against `main`)                                                                                                |
+| `v0.2.0` | Storefront design, Stage E custom requisition, Supabase schema, Cashfree sandbox (Vite) | After foundation, design and Stage E integration and confirmed credential rotation                                                         |
+| `v0.3.0` | Next.js App Router migration complete with full visual parity and SSR                   | Planned roadmap phase                                                                                                                      |
+| `v0.4.0` | Live Cashfree payments & transactional order fulfillment (merchant rotation verified)   | Blocked on confirmed credential rotation                                                                                                   |
+| `v0.5.0` | Customer dashboard complete                                                             | Storefront Product Details, Resources Phase 8, and Customer Workspace verified locally (`checkpoint/v0.5.0-dev.3`); hosted release pending |
+| `v0.6.0` | Admin portal complete                                                                   | Planned roadmap phase                                                                                                                      |
+| `v1.0.0` | First production release: all PRD features, security review, load tested                | Planned production milestone                                                                                                               |
 
 > [!CAUTION]
 > Do not tag a version unless it has been tested and verified. Never fabricate version history.
@@ -35,7 +35,7 @@ This project uses [Semantic Versioning 2.0.0](https://semver.org/): `MAJOR.MINOR
 
 The customer workspace branch adds migration `20261119150227` and extends the authentication PR. Its CI and screenshots document a development milestone. Assign a release version when a reviewed integration commit reaches the release branch. [Workspace verification](docs/07-testing/CUSTOMER_WORKSPACE_REBUILD.md)
 
-The November 24 storefront and workspace snapshot is tracked as [0.5.0-dev.1](CHANGELOG.md#050-dev1---2026-11-24). The private package version remains `0.0.1`. The localhost test catalog and receipts are development features. Published listings require approved assets and prices. Cashfree activation follows its existing credential-rotation gate.
+The November 24–29 storefront, workspace, Resources, and Product Details feature-branch baselines are tracked as [0.5.0-dev.1](CHANGELOG.md#050-dev1---2026-11-24), [0.5.0-dev.2](CHANGELOG.md#050-dev2---2026-11-24), and [0.5.0-dev.3](CHANGELOG.md#050-dev3---2026-11-29), with `package.json` aligned at `0.5.0-dev.3`. The localhost test catalog and receipts remain development features. Published listings require approved assets and prices. Cashfree activation follows its existing credential-rotation gate.
 
 ## Git Tagging
 

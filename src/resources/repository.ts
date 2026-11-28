@@ -1,5 +1,15 @@
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  disciplines,
+  helpTopicLabel,
+  idPattern,
+  kindLabel,
+  knowledgeHref,
+  slugPattern,
+} from "./model";
+import { estimateReadingMinutes } from "./reading-time";
 import type {
+  Discipline,
   HelpTopic,
   KnowledgeEntry,
   KnowledgeFilters,
@@ -12,10 +22,28 @@ const preview =
   import.meta.env.DEV && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const unavailableSchema = (code: string) => ["PGRST202", "PGRST205", "42P01"].includes(code);
 const pageSize = 12;
-const showcaseCache = "levup-resources-highlights-v1";
-async function previewEntries() {
+export const popularResourceCount = 3;
+const popularPriority = [
+  { kind: "guide", slug: "choose-an-engineering-project", category: "Buying guide" },
+  { kind: "help", slug: "accessing-project-files", category: "Orders & downloads" },
+  { kind: "doc", slug: "hardware-setup-checklist", category: "Documentation" },
+] as const;
+
+type PopularResourceRow = Pick<
+  KnowledgeEntry,
+  "id" | "kind" | "slug" | "title" | "summary" | "body" | "published"
+>;
+type PopularResource = Omit<PopularResourceRow, "body"> & {
+  href: string;
+  category: string;
+  readingMinutes: number | null;
+};
+let pendingPopular: Promise<PopularResource[]> | undefined;
+async function previewEntries(signal?: AbortSignal) {
   if (import.meta.env.DEV) {
-    const response = await fetch(import.meta.env.BASE_URL + "src/resources/starter-content.json");
+    const response = await fetch(import.meta.env.BASE_URL + "src/resources/starter-content.json", {
+      signal,
+    });
     if (!response.ok) throw new Error("Unable to load the local resource preview.");
     return (await response.json()) as Array<
       ResourceSummary & { body: string; help_topic?: HelpTopic }
@@ -24,23 +52,29 @@ async function previewEntries() {
   throw new Error("Resources are temporarily unavailable.");
 }
 
-export async function searchKnowledge(filters: KnowledgeFilters) {
+function knowledgeSearchError(code: string) {
+  return new Error(
+    code === "PT429"
+      ? "Please wait a minute before searching again."
+      : "Resources are temporarily unavailable.",
+  );
+}
+
+export async function searchKnowledge(filters: KnowledgeFilters, signal?: AbortSignal) {
   let entries: ResourceSummary[] | undefined;
   let local = false;
   if (isSupabaseConfigured() || !preview) {
-    const result = await getSupabaseClient().rpc("search_knowledge", {
+    const request = getSupabaseClient().rpc("search_knowledge", {
       term: filters.term,
       entry_kind: filters.kind,
       entry_discipline: filters.discipline,
       page_number: filters.page,
       entry_topic: filters.helpTopic,
     });
+    const result = await (signal ? request.abortSignal(signal) : request);
+    signal?.throwIfAborted();
     if (result.error && (!preview || !unavailableSchema(result.error.code))) {
-      throw new Error(
-        result.error.code === "PT429"
-          ? "Please wait a minute before searching again."
-          : "Resources are temporarily unavailable.",
-      );
+      throw knowledgeSearchError(result.error.code);
     }
     if (!result.error && !Array.isArray(result.data)) throw new Error("Invalid search results.");
     entries = Array.isArray(result.data) ? (result.data as ResourceSummary[]) : undefined;
@@ -49,7 +83,7 @@ export async function searchKnowledge(filters: KnowledgeFilters) {
     local = true;
     const words = filters.term.toLowerCase().match(/[a-z0-9]+/g) ?? [];
     const offset = (filters.page - 1) * pageSize;
-    entries = (await previewEntries())
+    entries = (await previewEntries(signal))
       .filter((entry) => {
         const text = [entry.title, entry.summary, entry.body, entry.discipline]
           .join(" ")
@@ -70,40 +104,161 @@ export async function searchKnowledge(filters: KnowledgeFilters) {
   };
 }
 
-export function loadShowcase(slugs: string[]) {
-  return async () => {
-    if (isSupabaseConfigured() || !preview) {
-      try {
-        const cached = JSON.parse(sessionStorage.getItem(showcaseCache) ?? "null") as {
-          expires: number;
-          rows: ResourceSummary[];
-        } | null;
-        if (cached && cached.expires > Date.now() && Array.isArray(cached.rows)) return cached.rows;
-      } catch {
-        // Browser storage can be disabled. Continue with the live library.
-      }
-      const result = await getSupabaseClient()
-        .from("knowledge_entries")
-        .select("slug,kind,discipline,title,summary")
-        .in("slug", slugs)
-        .eq("published", true)
-        .returns<ResourceSummary[]>();
-      if (!result.error) {
-        try {
-          sessionStorage.setItem(
-            showcaseCache,
-            JSON.stringify({ expires: Date.now() + 30000, rows: result.data }),
-          );
-        } catch {
-          // The live response is available without a cache.
-        }
-        return result.data;
-      }
-      if (!preview || !unavailableSchema(result.error.code))
-        throw new Error("Unable to load highlighted resources.");
-    }
-    return (await previewEntries()).filter(({ slug }) => slugs.includes(slug));
-  };
+export async function suggestKnowledge(filters: KnowledgeFilters, signal: AbortSignal) {
+  if (!isSupabaseConfigured()) throw knowledgeSearchError("");
+  const result = await getSupabaseClient()
+    .rpc("suggest_knowledge", {
+      term: filters.term,
+      entry_kind: filters.kind,
+      entry_discipline: filters.discipline,
+      entry_topic: filters.helpTopic,
+    })
+    .abortSignal(signal);
+  signal.throwIfAborted();
+
+  // Sites with the earlier schema can still suggest whole-term published matches.
+  if (result.error?.code === "PGRST202") {
+    const fallback = await searchKnowledge({ ...filters, page: 1 }, signal);
+    return fallback.local ? [] : fallback.entries.slice(0, 6);
+  }
+  if (result.error || !Array.isArray(result.data))
+    throw knowledgeSearchError(result.error?.code ?? "");
+  return (result.data as ResourceSummary[]).slice(0, 6);
+}
+
+function selectPopularResources() {
+  return getSupabaseClient()
+    .from("knowledge_entries")
+    .select("id,kind,slug,title,summary,body,published")
+    .eq("published", true)
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: true });
+}
+
+async function queryPopularResources(): Promise<PopularResource[]> {
+  const editorialFilter = popularPriority
+    .map(({ kind, slug }) => `and(kind.eq.${kind},slug.eq.${slug})`)
+    .join(",");
+  const preferred = await selectPopularResources()
+    .or(editorialFilter)
+    .limit(popularResourceCount)
+    .returns<PopularResourceRow[]>();
+  const candidates = publishedResourceRows(preferred);
+  const ordered = popularPriority.flatMap(({ kind, slug }) => {
+    const row = candidates.find((entry) => entry.kind === kind && entry.slug === slug);
+    return row ? [row] : [];
+  });
+
+  if (ordered.length < popularResourceCount) {
+    const recent = selectPopularResources().limit(popularResourceCount - ordered.length);
+    if (ordered.length) recent.not("id", "in", "(" + ordered.map(({ id }) => id).join(",") + ")");
+    ordered.push(...publishedResourceRows(await recent.returns<PopularResourceRow[]>()));
+  }
+
+  return ordered.slice(0, popularResourceCount).map(({ body, ...entry }) => {
+    const curated = popularPriority.find(
+      ({ kind, slug }) => kind === entry.kind && slug === entry.slug,
+    );
+    return {
+      ...entry,
+      href: knowledgeHref(entry),
+      category: curated?.category ?? kindLabel[entry.kind],
+      readingMinutes: estimateReadingMinutes(body),
+    };
+  });
+}
+
+function publishedResourceRows(result: { data: PopularResourceRow[] | null; error: unknown }) {
+  if (result.error || !Array.isArray(result.data))
+    throw new Error("Popular resources are temporarily unavailable.");
+  return result.data.filter(
+    (entry) =>
+      entry.published === true &&
+      idPattern.test(entry.id) &&
+      Object.prototype.hasOwnProperty.call(kindLabel, entry.kind) &&
+      typeof entry.slug === "string" &&
+      entry.slug.length <= 80 &&
+      slugPattern.test(entry.slug),
+  );
+}
+
+export function loadPopularResources() {
+  // Share concurrent mounts and revalidate publication when the hub opens again.
+  pendingPopular ??= queryPopularResources().finally(() => {
+    pendingPopular = undefined;
+  });
+  return pendingPopular;
+}
+
+const featuredGuideSlugs = [
+  "sensor-integration",
+  "development-environment",
+  "integrate-a-hybrid-build",
+] as const;
+
+type FeaturedGuideRow = Pick<
+  KnowledgeEntry,
+  "slug" | "title" | "summary" | "body" | "published"
+> & {
+  kind: "guide";
+  discipline: Discipline;
+};
+
+export async function loadFeaturedGuides(signal: AbortSignal) {
+  const result = await getSupabaseClient()
+    .from("knowledge_entries")
+    .select("slug,kind,discipline,title,summary,body,published")
+    .eq("published", true)
+    .eq("kind", "guide")
+    .in("slug", featuredGuideSlugs)
+    .in("discipline", disciplines)
+    .limit(featuredGuideSlugs.length)
+    .abortSignal(signal)
+    .returns<FeaturedGuideRow[]>();
+  if (result.error || !Array.isArray(result.data))
+    throw new Error("Featured guides are temporarily unavailable.");
+  const entries = result.data;
+  return featuredGuideSlugs.flatMap((slug) => {
+    const entry = entries.find(
+      (row) =>
+        row.slug === slug &&
+        row.kind === "guide" &&
+        row.published === true &&
+        disciplines.includes(row.discipline),
+    );
+    if (!entry) return [];
+    return [
+      {
+        slug: entry.slug,
+        title: entry.title,
+        summary: entry.summary,
+        discipline: entry.discipline,
+        href: knowledgeHref(entry),
+        readingMinutes: estimateReadingMinutes(entry.body),
+      },
+    ];
+  });
+}
+
+export type PublishedFaq = Pick<KnowledgeEntry, "slug" | "kind" | "title" | "body"> & {
+  help_topic: HelpTopic;
+};
+
+export async function loadPublishedFaqs(topic: HelpTopic | null, signal: AbortSignal) {
+  const result = await getSupabaseClient()
+    .from("knowledge_entries")
+    .select("slug,kind,title,body,help_topic")
+    .eq("published", true)
+    .eq("kind", "help")
+    .in("help_topic", topic ? [topic] : Object.keys(helpTopicLabel))
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: true })
+    .limit(12)
+    .abortSignal(signal)
+    .returns<PublishedFaq[]>();
+  if (result.error || !Array.isArray(result.data))
+    throw new Error("Frequently asked questions are temporarily unavailable.");
+  return result.data;
 }
 
 export function loadKnowledge(kind: ResourceKind, slug: string) {
@@ -210,10 +365,5 @@ export async function saveKnowledge(
   const result = await query.select(fields).single<KnowledgeEntry>();
   if (result.error)
     throw new Error("Could not save the entry. Check its details and use a unique slug.");
-  try {
-    sessionStorage.removeItem(showcaseCache);
-  } catch {
-    // The edit succeeded even when browser storage is unavailable.
-  }
   return result.data;
 }

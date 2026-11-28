@@ -1,159 +1,223 @@
-﻿import {
-  ArrowDownToLine,
-  ArrowRight,
-  BookOpen,
-  ChevronDown,
-  ClipboardList,
-  FileText,
-  Headphones,
-  Laptop,
-  LifeBuoy,
-  Search,
-  ShoppingCart,
-  Ticket,
-  Truck,
-  Repeat2,
-} from "lucide-react";
-import { to } from "@/lib/routes";
-import {
-  disciplineLabel,
-  disciplines,
-  knowledgeHref,
-  readKnowledgeFilters,
-  ticketPath,
-} from "@/resources/model";
-import { loadShowcase } from "@/resources/repository";
+﻿import { ArrowRight, Headphones } from "lucide-react";
+import { useResourceSearch } from "@/resources/navigation";
+import { ResourceLink } from "@/components/layout/ResourceLink";
+import { readKnowledgeFilters, ticketPath } from "@/resources/model";
+import { loadPopularResources, popularResourceCount } from "@/resources/repository";
 import { useCustomerData } from "@/workspace/use-customer-data";
+import { FeaturedTechnicalGuides } from "./FeaturedTechnicalGuides";
 import { KnowledgeResults } from "./KnowledgePages";
+import { ProjectDisciplineCards } from "./ProjectDisciplineCards";
+import { ResourceFaqs } from "./ResourceFaqs";
+import { ResourceSearchForm } from "./ResourceSearchForm";
 
-const tracks = [
+const resourceCards = [
   {
     title: "Project Guides",
-    body: "Step-by-step guidance to help you choose, set up, and build your project.",
-    href: "/resources/guides",
-    link: "Browse guides",
-    icon: Laptop,
+    body: "Step-by-step guides to help you choose, set up, and build engineering projects.",
+    slug: "guides",
+    action: "Browse guides",
+    iconPath:
+      "M5 22V7a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v15M3 24l2-2h22l2 2v2H3zM12 10l-3 3 3 3m8-6 3 3-3 3m-3-7-2 8",
   },
   {
     title: "Documentation",
-    body: "Technical references, setup checklists, and project file details.",
-    href: "/resources/docs",
-    link: "View documentation",
-    icon: FileText,
+    body: "Technical details, file formats, setup instructions, and implementation references.",
+    slug: "docs",
+    action: "View documentation",
+    iconPath:
+      "M18 3H7a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V12L18 3zM18 3v9h9M10 17h12m-12 5h9",
   },
   {
     title: "Help Center",
-    body: "Find answers about purchases, delivery, downloads, and changes.",
-    href: "/resources/help",
-    link: "Get help",
-    icon: LifeBuoy,
+    body: "Find answers about orders, downloads, accounts, and projects.",
+    slug: "help",
+    action: "Get help",
+    iconPath:
+      "M16 3a13 13 0 1 0 0 26 13 13 0 1 0 0-26zm0 6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13zM5.3 8.6l4.9 4.9m-1.6-8.2 4.9 4.9m10-4.9-4.9 4.9m8.2-1.6-4.9 4.9m4.9 10-4.9-4.9m1.6 8.2-4.9-4.9m-10 4.9 4.9-4.9m-8.2 1.6 4.9-4.9",
   },
   {
     title: "Contact Support",
-    body: "Get help with an order, a custom request, or a technical issue.",
-    href: "/resources/support",
-    link: "Contact us",
-    icon: Headphones,
+    body: "Get help with purchases, technical issues, or custom project enquiries.",
+    slug: "support",
+    action: "Contact us",
+    iconPath:
+      "M5 16v-2a11 11 0 0 1 22 0v2M5 16H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4v-8H5zm22 0h1a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4v-8h3zm0 8a4 4 0 0 1-4 4h-3m0 0a1.5 1.5 0 1 0-3 0 1.5 1.5 0 1 0 3 0z",
   },
-];
-
-const popular = [
-  {
-    slug: "choose-an-engineering-project",
-    label: "Buying guide",
-    href: "/resources/guides/choose-an-engineering-project",
-    icon: BookOpen,
-  },
-  {
-    slug: "accessing-project-files",
-    label: "Orders & downloads",
-    href: "/resources/help/articles/accessing-project-files",
-    icon: ArrowDownToLine,
-  },
-  {
-    slug: "hardware-setup-checklist",
-    label: "Documentation",
-    href: "/resources/docs/projects/hardware-setup-checklist",
-    icon: ClipboardList,
-  },
-];
-const featured = [
-  { discipline: "hardware", slug: "sensor-integration" },
-  { discipline: "software", slug: "development-environment" },
-  { discipline: "hybrid", slug: "integrate-a-hybrid-build" },
 ] as const;
-const faqs = [
-  { title: "Purchases", slug: "what-a-package-includes", icon: ShoppingCart },
-  { title: "Delivery", slug: "delivery-and-tracking", icon: Truck },
-  { title: "File access", slug: "accessing-project-files", icon: ArrowDownToLine },
-  { title: "Project changes", slug: "request-a-project-change", icon: Repeat2 },
-];
-const loadHighlights = loadShowcase([
-  ...new Set([...popular, ...featured, ...faqs].map(({ slug }) => slug)),
-]);
-const descriptions = {
-  hardware: "Electronics, prototyping, wiring, and hardware setup.",
-  software: "Development environments, dependencies, and integrations.",
-  hybrid: "Projects that connect physical devices and software.",
+
+const popularIcons = {
+  guide:
+    "M12 6v14m0-14C9 4 6 4 2.5 5v13.5C6 17.5 9 17.5 12 20c3-2.5 6-2.5 9.5-1.5V5C18 4 15 4 12 6Z",
+  help: "M12 3v12m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",
+  doc: "M8 4H5a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3M8 3h8v4H8zM8 13h8m-8 4h6",
 };
-
-function DisciplineArt({ discipline }: { discipline: (typeof disciplines)[number] }) {
-  if (discipline === "software")
-    return (
-      <svg aria-hidden="true" viewBox="0 0 160 92" className="h-full w-full">
-        <path d="m24 11 109 6 2 54-109 3z" fill="#203735" stroke="#203735" strokeWidth="2" />
-        <path d="m30 16 98 6 1 44-98 3z" fill="#314744" />
-        <path d="m21 73 116-3 16 9-119 8-24-9z" fill="#d1d6cc" stroke="#203735" strokeWidth="1.5" />
-        <path
-          d="m42 30 31 2m-31 9 73 2m-73 8 53 1m-53 10h31"
-          fill="none"
-          stroke="#e56b3f"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <path
-          d="m81 32 32 1m-21 27h22"
-          fill="none"
-          stroke="#edf0e5"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  const path =
-    discipline === "hardware"
-      ? "/projects/embedded-weather-station.jpg"
-      : "/projects/autonomous-line-follower-robot.jpg";
-  return (
-    <img
-      src={to(path)}
-      alt=""
-      width="160"
-      height="92"
-      loading="lazy"
-      className="size-full object-cover"
-    />
-  );
-}
-
 const sectionHeading =
   "font-display text-[clamp(1.375rem,2.1vw,2rem)] font-extrabold leading-tight tracking-tight text-alloy";
-const panel = "rounded-lg border border-line bg-white";
 const resourceLink =
   "inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-volt-action underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action";
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-volt-action px-4 text-sm font-semibold text-white transition-colors hover:bg-volt-action-hover motion-reduce:transition-none";
 
-export function ResourceHub() {
-  const filters = readKnowledgeFilters(new URLSearchParams(window.location.search));
-  const highlights = useCustomerData("resource-highlights", loadHighlights);
-  const published = new Map(
-    highlights.state.status === "ready"
-      ? highlights.state.value.map((entry) => [knowledgeHref(entry), entry])
-      : [],
-  );
+const popularRow =
+  "grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-1 py-1.5";
+
+function PopularResources() {
+  const { state, retry } = useCustomerData("popular-resources", loadPopularResources);
+
   return (
-    <article className="mx-auto grid w-full max-w-337 gap-7 px-4 py-5 text-alloy sm:px-6 sm:py-6 lg:gap-8 lg:px-8">
+    <div className="grid items-start gap-4 lg:grid-cols-[1.12fr_1fr] lg:gap-5">
+      <section className="min-w-0" aria-labelledby="popular-resources">
+        <h2 id="popular-resources" className={sectionHeading}>
+          Popular resources
+        </h2>
+        <div className="mt-2 min-h-[calc(12rem+2px)]">
+          {state.status === "loading" && (
+            <>
+              <p className="sr-only" role="status">
+                Loading popular resources…
+              </p>
+              <div aria-hidden="true" className="divide-y divide-line">
+                {Array.from({ length: popularResourceCount }, (_, index) => (
+                  <div key={index}>
+                    <div className={popularRow}>
+                      <div className="size-9 rounded-sm bg-mineral-deep" />
+                      <div className="grid gap-1.5">
+                        <div className="h-3 w-2/3 rounded-xs bg-mineral-deep" />
+                        <div className="h-2.5 w-1/3 rounded-xs bg-mineral-deep" />
+                      </div>
+                      <div className="size-4 rounded-xs bg-mineral-deep" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {state.status === "error" && (
+            <div className="py-2">
+              <p role="alert" className="text-sm">
+                Popular resources are temporarily unavailable.
+              </p>
+              <button type="button" className={resourceLink + " mt-1"} onClick={retry}>
+                Try again
+              </button>
+            </div>
+          )}
+          {state.status === "ready" &&
+            (state.value.length === 0 ? (
+              <p role="status" className="py-2 text-sm text-muted">
+                No popular resources are available yet.
+              </p>
+            ) : (
+              <ul role="list" className="divide-y divide-line">
+                {state.value.map(({ id, kind, href, title, summary, category, readingMinutes }) => {
+                  const titleId = "popular-title-" + id;
+                  const metaId = "popular-meta-" + id;
+                  const summaryId = summary ? "popular-summary-" + id : undefined;
+                  return (
+                    <li key={id}>
+                      <ResourceLink
+                        href={href}
+                        aria-labelledby={titleId}
+                        aria-describedby={summaryId ? metaId + " " + summaryId : metaId}
+                        className={
+                          popularRow +
+                          " group rounded-sm hover:bg-mineral-deep focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-action motion-safe:transition-colors motion-safe:duration-150"
+                        }
+                      >
+                        <span className="grid size-9 place-items-center rounded-sm bg-mineral-deep">
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="size-5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d={popularIcons[kind]} />
+                          </svg>
+                        </span>
+                        <span className="min-w-0">
+                          <span
+                            id={titleId}
+                            title={title}
+                            className="line-clamp-2 text-sm leading-4 font-semibold wrap-anywhere underline-offset-2 group-hover:underline group-focus-visible:underline"
+                          >
+                            {title}
+                          </span>
+                          <span
+                            id={metaId}
+                            className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs leading-4"
+                          >
+                            <span className="rounded-xs bg-mineral-deep px-1.5">{category}</span>
+                            {readingMinutes !== null && (
+                              <span className="text-muted">{readingMinutes} min read</span>
+                            )}
+                          </span>
+                          {summaryId && (
+                            <span id={summaryId} hidden>
+                              {summary}
+                            </span>
+                          )}
+                        </span>
+                        <ArrowRight size={17} className="text-volt-action" aria-hidden="true" />
+                      </ResourceLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            ))}
+        </div>
+      </section>
+      <aside
+        aria-labelledby="order-support"
+        className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-xl bg-alloy p-4 text-white sm:gap-x-4 sm:p-6 lg:mt-2"
+      >
+        <svg
+          viewBox="0 0 40 32"
+          className="mt-1 h-8 w-10 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 5h34v7a4 4 0 0 0 0 8v7H3v-7a4 4 0 0 0 0-8zM12 9v2m0 4v2m0 4v2m6-10h13m-13 6h8" />
+        </svg>
+        <div>
+          <h2 id="order-support" className="font-display text-xl leading-tight font-bold">
+            Need help with an order?
+          </h2>
+          <p className="mt-1 max-w-sm text-sm leading-snug">
+            Get support with your purchase, downloads, file access, or any order-related issue.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <ResourceLink
+              className={primary + " focus-visible:outline-white"}
+              href="/resources/support"
+            >
+              Contact support
+            </ResourceLink>
+            <ResourceLink
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4 hover:text-mineral-deep focus-visible:outline-white"
+              href={ticketPath}
+            >
+              Track existing ticket <ArrowRight size={15} className="shrink-0" aria-hidden="true" />
+            </ResourceLink>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export function ResourceHub() {
+  const search = useResourceSearch();
+  const filters = readKnowledgeFilters(new URLSearchParams(search));
+  return (
+    <article className="mx-auto grid w-full max-w-337 grid-cols-1 gap-7 px-4 py-5 text-alloy wrap-anywhere sm:px-6 sm:py-6 lg:gap-8 lg:px-8">
       <section className="rounded-2xl bg-mineral-deep px-5 py-6 sm:px-8">
         <div className="border-s-3 border-volt pl-3 text-xs font-semibold tracking-widest uppercase">
           LevUp knowledge base
@@ -164,28 +228,7 @@ export function ResourceHub() {
         <p className="mt-2 text-base text-alloy">
           Find guides, technical documentation, and answers for your projects.
         </p>
-        <form
-          action={to("/resources")}
-          role="search"
-          className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1.5"
-        >
-          <label htmlFor="resources-search" className="sr-only">
-            Search guides, documentation, or help topics
-          </label>
-          <Search size={18} aria-hidden="true" className="ms-2 shrink-0 text-alloy" />
-          <input
-            id="resources-search"
-            name="q"
-            type="search"
-            maxLength={120}
-            defaultValue={filters.term}
-            placeholder="Search guides, documentation, or help topics…"
-            className="h-10 min-w-24 flex-1 rounded-md px-2 text-base outline-offset-0"
-          />
-          <button className="min-h-10 rounded-md bg-alloy px-4 text-sm font-semibold text-white hover:bg-alloy/90 sm:px-6">
-            Search
-          </button>
-        </form>
+        <ResourceSearchForm key={search} path="/resources" filters={filters} />
         <ul
           className="mt-2 flex flex-wrap items-center justify-center gap-x-4 text-sm"
           aria-label="Popular searches"
@@ -197,9 +240,12 @@ export function ResourceHub() {
             ["Order support", "order"],
           ].map(([label, term]) => (
             <li key={term}>
-              <a className={resourceLink} href={to("/resources?q=" + encodeURIComponent(term))}>
+              <ResourceLink
+                className={resourceLink}
+                href={"/resources?q=" + encodeURIComponent(term)}
+              >
                 {label}
-              </a>
+              </ResourceLink>
             </li>
           ))}
         </ul>
@@ -209,222 +255,95 @@ export function ResourceHub() {
         <KnowledgeResults path="/resources" filters={filters} />
       )}
 
-      <section aria-labelledby="resource-topics">
+      <section className="section-reveal" aria-labelledby="resource-topics">
         <h2 id="resource-topics" className={sectionHeading}>
           What can we help you with?
         </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {tracks.map(({ title, body, href, link, icon: Icon }) => (
-            <article key={href} className={panel + " flex flex-col items-start p-4"}>
-              <Icon size={29} strokeWidth={1.6} aria-hidden="true" />
-              <h3 className="mt-2 font-display text-lg font-bold">{title}</h3>
-              <p className="mt-1 flex-1 text-sm leading-relaxed">{body}</p>
-              <a href={to(href)} className={resourceLink + " mt-1"}>
-                {link}
-                <ArrowRight size={15} aria-hidden="true" />
-              </a>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <div className="grid items-end gap-5 lg:grid-cols-[1.12fr_1fr]">
-        <section aria-labelledby="popular-resources">
-          <h2 id="popular-resources" className={sectionHeading}>
-            Popular resources
-          </h2>
-          {highlights.state.status === "loading" && (
-            <p className="mt-2 text-sm text-muted" role="status">
-              Loading highlighted resources…
-            </p>
-          )}
-          {highlights.state.status === "error" && (
-            <button type="button" className={resourceLink} onClick={highlights.retry}>
-              Reload highlighted resources
-            </button>
-          )}
-          {published.size === 0 && highlights.state.status === "ready" && (
-            <a className={resourceLink} href={to("/resources/guides")}>
-              Browse project guides
-            </a>
-          )}
-          <ul className="mt-2 divide-y divide-line">
-            {popular.map(
-              ({ label, href, icon: Icon }) =>
-                published.has(href) && (
-                  <li key={href}>
-                    <a
-                      href={to(href)}
-                      className="group grid grid-cols-[auto_1fr_auto] items-center gap-3 px-1 py-2.5 hover:bg-mineral-deep"
-                    >
-                      <span className="rounded bg-mineral-deep p-2">
-                        <Icon size={20} aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-semibold wrap-anywhere group-hover:underline">
-                          {published.get(href)?.title}
-                        </span>
-                        <span className="text-xs text-muted">{label}</span>
-                      </span>
-                      <ArrowRight size={17} className="text-volt-action" aria-hidden="true" />
-                    </a>
-                  </li>
-                ),
-            )}
-          </ul>
-        </section>
-        <aside className="grid grid-cols-[auto_1fr] items-start gap-x-4 gap-y-3 rounded-xl bg-alloy p-5 text-white sm:p-6">
-          <Ticket size={37} strokeWidth={1.5} className="mt-1" aria-hidden="true" />
-          <div>
-            <h2 className="font-display text-xl font-bold">Need help with an order?</h2>
-            <p className="mt-1 max-w-sm text-sm leading-relaxed">
-              Get help with your purchase, delivery, or project files.
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <a className={primary} href={to("/resources/support?topic=order")}>
-                Contact support
-              </a>
-              <a
-                className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4"
-                href={to(ticketPath)}
-              >
-                Track existing ticket <ArrowRight size={15} aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      <section aria-labelledby="resource-disciplines" className="border-t border-line pt-5">
-        <h2 id="resource-disciplines" className={sectionHeading}>
-          Browse by discipline
-        </h2>
-        <p className="mt-1 text-sm">Find guidance for the kind of project you’re building.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          {disciplines.map((discipline) => (
-            <article key={discipline} className={panel + " grid gap-3 p-4"}>
-              <div className="grid grid-cols-[1fr_32%] items-start gap-2 sm:grid-cols-1 lg:grid-cols-[1fr_32%]">
-                <div>
-                  <h3 className="font-display text-lg font-bold">{disciplineLabel[discipline]}</h3>
-                  <p className="mt-1 text-sm leading-relaxed">{descriptions[discipline]}</p>
-                </div>
-                <div className="aspect-video overflow-hidden rounded-sm bg-mineral-deep">
-                  <DisciplineArt discipline={discipline} />
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4">
-                <a
-                  href={to("/resources/guides?discipline=" + discipline)}
-                  className={resourceLink}
-                  aria-label={disciplineLabel[discipline] + " guides"}
+        <ul role="list" className="mt-3 grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {resourceCards.map(({ title, body, slug, action, iconPath }) => {
+            const id = "resource-card-" + slug;
+            return (
+              <li key={slug} className="flex min-w-0">
+                <ResourceLink
+                  href={"/resources/" + slug}
+                  aria-labelledby={id + "-title " + id + "-action"}
+                  aria-describedby={id + "-description"}
+                  className="group relative flex w-full flex-col items-start rounded-md border border-alloy/25 bg-white px-4 py-3 font-sans hover:border-alloy/60 hover:bg-mineral/50 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action active:border-alloy active:bg-mineral-deep motion-safe:transition-colors motion-safe:duration-150"
                 >
-                  Setup guides <ArrowRight size={15} aria-hidden="true" />
-                </a>
-                <a
-                  href={to("/resources/docs?discipline=" + discipline)}
-                  className={resourceLink}
-                  aria-label={disciplineLabel[discipline] + " documentation"}
-                >
-                  Documentation
-                </a>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {faqs.some(({ slug }) => published.has("/resources/help/articles/" + slug)) && (
-        <section aria-labelledby="resource-faqs">
-          <h2 id="resource-faqs" className={sectionHeading}>
-            Frequently asked questions
-          </h2>
-          <p className="mt-1 text-sm">
-            Quick answers about orders, files, delivery, and project changes.
-          </p>
-          <div className="mt-3 grid items-start gap-2 sm:grid-cols-2">
-            {faqs.map(
-              ({ title, slug, icon: Icon }) =>
-                published.has("/resources/help/articles/" + slug) && (
-                  <details className={panel + " group px-3"} key={slug}>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
-                      <Icon size={19} aria-hidden="true" />
-                      <span className="flex-1">{title}</span>
-                      <ChevronDown
-                        size={17}
-                        className="transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <div className="px-1 pb-2">
-                      <p className="text-sm wrap-anywhere">
-                        {published.get("/resources/help/articles/" + slug)?.summary}
-                      </p>
-                      <a href={to("/resources/help/articles/" + slug)} className={resourceLink}>
-                        Read more <ArrowRight size={15} aria-hidden="true" />
-                      </a>
-                    </div>
-                  </details>
-                ),
-            )}
-          </div>
-        </section>
-      )}
-
-      {featured.some(({ slug }) => published.has("/resources/guides/" + slug)) && (
-        <section aria-labelledby="technical-guides">
-          <h2 id="technical-guides" className={sectionHeading}>
-            Featured technical guides
-          </h2>
-          <p className="mt-1 text-sm">
-            Practical steps for building, configuring, and testing your project.
-          </p>
-          <ul className="mt-3 grid gap-2">
-            {featured.map(({ slug, discipline }) => {
-              const href = "/resources/guides/" + slug;
-              const entry = published.get(href);
-              return (
-                entry && (
-                  <li
-                    key={slug}
-                    className={
-                      panel +
-                      " grid grid-cols-[4rem_1fr] items-center gap-3 p-2.5 sm:grid-cols-[9rem_1fr_auto] sm:gap-4"
-                    }
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-e-2 top-2 size-2.5 bg-volt [clip-path:polygon(0_0,100%_0,100%_100%)]"
+                  />
+                  <svg
+                    viewBox="0 0 32 32"
+                    className="size-8 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
                   >
-                    <div className="aspect-video overflow-hidden rounded bg-mineral-deep">
-                      <DisciplineArt discipline={discipline} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-muted">
-                        {disciplineLabel[entry.discipline ?? discipline]}
-                      </p>
-                      <h3 className="mt-0.5 font-display font-bold wrap-anywhere">{entry.title}</h3>
-                      <p className="mt-0.5 text-sm wrap-anywhere">{entry.summary}</p>
-                    </div>
-                    <a
-                      href={to(href)}
-                      className={resourceLink + " col-start-2 sm:col-start-auto sm:me-4"}
-                      aria-label={"Read guide: " + entry.title}
-                    >
-                      Read guide <ArrowRight size={16} aria-hidden="true" />
-                    </a>
-                  </li>
-                )
-              );
-            })}
-          </ul>
-        </section>
-      )}
+                    <path d={iconPath} />
+                  </svg>
+                  <h3
+                    id={id + "-title"}
+                    className="mt-1.5 font-display text-base leading-tight font-extrabold"
+                  >
+                    {title}
+                  </h3>
+                  <p id={id + "-description"} className="mt-1 flex-1 text-sm leading-snug">
+                    {body}
+                  </p>
+                  <span
+                    id={id + "-action"}
+                    className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-volt-text underline decoration-volt-text/65 underline-offset-3 group-hover:decoration-current group-focus-visible:decoration-current"
+                  >
+                    {action}
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </span>
+                </ResourceLink>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
-      <aside className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-mineral-deep p-4 sm:gap-5">
-        <Headphones size={28} strokeWidth={1.6} aria-hidden="true" />
-        <div className="min-w-0 flex-1 basis-44">
-          <h2 className="font-display text-lg font-bold">Still need help?</h2>
-          <p className="text-sm">Send the support team your question or order reference.</p>
+      <PopularResources />
+
+      <ProjectDisciplineCards />
+
+      <ResourceFaqs />
+
+      <FeaturedTechnicalGuides />
+
+      <aside
+        aria-labelledby="resources-assistance"
+        className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-alloy-line bg-alloy px-4 py-3 text-mineral sm:px-5"
+      >
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
+          <Headphones
+            size={22}
+            strokeWidth={1.6}
+            className="mt-1 shrink-0 text-volt"
+            aria-hidden="true"
+          />
+          <div>
+            <h2 id="resources-assistance" className="font-display text-lg leading-tight font-bold">
+              Still need assistance?
+            </h2>
+            <p className="mt-1 text-sm leading-snug">
+              Our engineering support team can help with orders, project files, technical questions,
+              and custom development enquiries.
+            </p>
+          </div>
         </div>
-        <a className={primary} href={to("/resources/support")}>
-          Contact support <ArrowRight size={16} aria-hidden="true" />
-        </a>
+        <ResourceLink
+          className={primary + " focus-visible:outline-white"}
+          href="/resources/support"
+        >
+          Contact Support <ArrowRight size={16} className="shrink-0" aria-hidden="true" />
+        </ResourceLink>
       </aside>
     </article>
   );

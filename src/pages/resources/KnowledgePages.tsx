@@ -1,38 +1,42 @@
-import { ArrowLeft, ArrowRight, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { authEntry } from "@/auth/auth-navigation";
 import { useAuth } from "@/auth/auth-context";
 import { DataView } from "@/components/workspace/WorkspaceUI";
 import { to } from "@/lib/routes";
+import { useResourceSearch } from "@/resources/navigation";
+import { ResourceLink } from "@/components/layout/ResourceLink";
+import { useResourceQuery } from "@/resources/use-resource-query";
+import { ResourceSearchForm } from "./ResourceSearchForm";
 import {
   disciplineLabel,
-  disciplines,
   filterHref,
-  helpTopicLabel,
   kindLabel,
   knowledgeHref,
   readKnowledgeFilters,
+  resourceLibraryRoutes,
   ticketPath,
   type KnowledgeFilters,
   type ResourceKind,
 } from "@/resources/model";
 import { loadKnowledge, loadKnowledgeFiles, searchKnowledge } from "@/resources/repository";
+import { estimateReadingMinutes } from "@/resources/reading-time";
 import { ResourceFileList } from "./ResourceFileList";
 import { useCustomerData } from "@/workspace/use-customer-data";
 
 const library = {
   guide: {
-    href: "/resources/guides",
+    href: resourceLibraryRoutes.guide,
     title: "Engineering Project Guides",
     description: "Choose a project, prepare your tools, and follow the steps for your build.",
   },
   doc: {
-    href: "/resources/docs",
+    href: resourceLibraryRoutes.doc,
     title: "Documentation Library",
     description: "Find setup notes, technical references, and files available for your projects.",
   },
   help: {
-    href: "/resources/help",
+    href: resourceLibraryRoutes.help,
     title: "Help Center & Buyer FAQs",
     description: "Find answers about purchases, project files, delivery, and support.",
   },
@@ -46,10 +50,10 @@ const link =
 
 function BackLink({ href, children }: { href: string; children: string }) {
   return (
-    <a href={to(href)} className={link}>
+    <ResourceLink href={href} className={link}>
       <ArrowLeft size={16} aria-hidden="true" />
       {children}
-    </a>
+    </ResourceLink>
   );
 }
 
@@ -64,152 +68,178 @@ export function KnowledgeResults({
 }) {
   const { term, kind, discipline, page, helpTopic } = filters;
   const load = useCallback(
-    () => searchKnowledge({ term, kind, discipline, page, helpTopic }),
+    (signal: AbortSignal) => searchKnowledge({ term, kind, discipline, page, helpTopic }, signal),
     [term, kind, discipline, page, helpTopic],
   );
-  const query = useCustomerData(path, load);
+  const query = useResourceQuery(load);
+  const result = query.state.status === "ready" ? query.state.value : null;
+  const entries = result?.entries ?? [];
+  const rows = onlyRelated
+    ? entries.filter((entry) => entry.slug !== onlyRelated).slice(0, 3)
+    : entries;
+  const activeDiscipline = !onlyRelated && discipline ? disciplineLabel[discipline] : null;
   return (
     <section
-      className="rounded-xl border border-line bg-white p-4 sm:p-6"
+      className={
+        "rounded-xl border border-line bg-white p-4 sm:p-6" + (activeDiscipline ? " min-h-60" : "")
+      }
       aria-label={onlyRelated ? "Related resources" : "Resource results"}
     >
       <h2 className="font-display text-lg font-bold">
         {onlyRelated ? "Related resources" : filters.term ? "Search results" : "Browse resources"}
       </h2>
-      <DataView {...query}>
-        {({ entries, more, local }) => {
-          const rows = onlyRelated
-            ? entries.filter((entry) => entry.slug !== onlyRelated).slice(0, 3)
-            : entries;
-          return (
+      {query.state.status === "loading" && (
+        <>
+          <p role="status" className="mt-3 text-sm text-muted">
+            {activeDiscipline
+              ? `Loading ${activeDiscipline.toLowerCase()} resources…`
+              : "Searching resources…"}
+          </p>
+          {activeDiscipline && (
+            <div aria-hidden="true" className="mt-2 divide-y divide-line">
+              {[0, 1].map((row) => (
+                <div key={row} className="grid min-h-14 content-center gap-2 py-2">
+                  <div className="h-3 w-1/2 rounded-xs bg-mineral-deep" />
+                  <div className="h-2.5 w-3/4 rounded-xs bg-mineral-deep" />
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {query.state.status === "error" && (
+        <div role="alert" className="mt-3 text-sm text-volt-text">
+          <p>{query.state.message}</p>
+          <button className={link} type="button" onClick={query.retry}>
+            Try again
+          </button>
+        </div>
+      )}
+      {result && (
+        <>
+          {result.local && !onlyRelated && (
+            <p className="mt-2 text-xs text-muted">Local preview content</p>
+          )}
+          {rows.length ? (
             <>
-              {local && !onlyRelated && (
-                <p className="mt-2 text-xs text-muted">Local preview content</p>
-              )}
-              {rows.length ? (
-                <ul className="mt-2 divide-y divide-line">
-                  {rows.map((entry) => (
-                    <li key={knowledgeHref(entry)}>
-                      <a
-                        href={to(knowledgeHref(entry))}
-                        className="group grid grid-cols-[1fr_auto] items-center gap-3 py-3"
-                      >
-                        <span className="min-w-0">
-                          <span className="block text-xs font-medium text-muted">
-                            {kindLabel[entry.kind]}
-                            {entry.discipline ? " · " + disciplineLabel[entry.discipline] : ""}
-                          </span>
-                          <strong className="mt-0.5 block font-display wrap-anywhere group-hover:underline">
-                            {entry.title}
-                          </strong>
-                          <span className="mt-1 block text-sm text-muted wrap-anywhere">
-                            {entry.summary}
-                          </span>
-                        </span>
-                        <ArrowRight size={17} className="text-volt-text" aria-hidden="true" />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-3 text-sm text-muted">
-                  {onlyRelated
-                    ? "Explore all resources for more guidance."
-                    : "No resources match. Try another term or clear the discipline filter."}
+              {!onlyRelated && (
+                <p role="status" className="sr-only">
+                  {rows.length} {rows.length === 1 ? "resource" : "resources"} on this page.
                 </p>
               )}
-              {!onlyRelated && (page > 1 || more) && (
-                <nav
-                  aria-label="Resource pages"
-                  className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-2"
-                >
-                  {page > 1 && (
-                    <a className={link} href={to(filterHref(path, { ...filters, page: page - 1 }))}>
-                      Previous page
-                    </a>
-                  )}
-                  <span className="text-sm text-muted">Page {page}</span>
-                  {more && (
-                    <a className={link} href={to(filterHref(path, { ...filters, page: page + 1 }))}>
-                      Next page
-                    </a>
-                  )}
-                </nav>
-              )}
+              <ul className="mt-2 divide-y divide-line">
+                {rows.map((entry) => (
+                  <li key={knowledgeHref(entry)}>
+                    <ResourceLink
+                      href={knowledgeHref(entry)}
+                      className="group grid grid-cols-[1fr_auto] items-center gap-3 py-3"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium text-muted">
+                          {kindLabel[entry.kind]}
+                          {entry.discipline ? " · " + disciplineLabel[entry.discipline] : ""}
+                        </span>
+                        <strong className="mt-0.5 block font-display wrap-anywhere group-hover:underline">
+                          {entry.title}
+                        </strong>
+                        <span className="mt-1 block text-sm text-muted wrap-anywhere">
+                          {entry.summary}
+                        </span>
+                      </span>
+                      <ArrowRight size={17} className="text-volt-text" aria-hidden="true" />
+                    </ResourceLink>
+                  </li>
+                ))}
+              </ul>
             </>
-          );
-        }}
-      </DataView>
+          ) : (
+            <p role={onlyRelated ? undefined : "status"} className="mt-3 text-sm text-muted">
+              {onlyRelated
+                ? "Explore all resources for more guidance."
+                : activeDiscipline
+                  ? `No published ${activeDiscipline.toLowerCase()} resources match. Try another term or clear the discipline filter.`
+                  : "No resources match. Try another term or clear the discipline filter."}
+            </p>
+          )}
+          {!onlyRelated && (page > 1 || result.more) && (
+            <nav
+              aria-label="Resource pages"
+              className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-2"
+            >
+              {page > 1 && (
+                <ResourceLink
+                  className={link}
+                  href={filterHref(path, { ...filters, page: page - 1 })}
+                >
+                  Previous page
+                </ResourceLink>
+              )}
+              <span className="text-sm text-muted">Page {page}</span>
+              {result.more && (
+                <ResourceLink
+                  className={link}
+                  href={filterHref(path, { ...filters, page: page + 1 })}
+                >
+                  Next page
+                </ResourceLink>
+              )}
+            </nav>
+          )}
+        </>
+      )}
     </section>
   );
 }
 
 export function KnowledgeLibrary({ kind }: { kind: ResourceKind }) {
   const { href, title: heading, description } = library[kind];
-  const filters = readKnowledgeFilters(new URLSearchParams(window.location.search), kind);
+  const search = useResourceSearch();
+  const params = new URLSearchParams(search);
+  const filters = readKnowledgeFilters(params, kind);
+  const showDiscipline =
+    kind !== "help" && (filters.discipline || Boolean(params.get("discipline")));
   return (
     <article className={layout}>
       <BackLink href="/resources">Resources &amp; Support</BackLink>
       <h1 className={title}>{heading}</h1>
       <p className="mt-2 text-muted">{description}</p>
-      <form
-        action={to(href)}
-        role="search"
-        className="my-5 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-mineral-deep p-3 sm:p-4"
-      >
-        <label className="min-w-36 flex-1 basis-44 text-sm font-semibold">
-          Search {kind === "help" ? "help articles" : kind === "doc" ? "documentation" : "guides"}
-          <input
-            name="q"
-            type="search"
-            maxLength={120}
-            defaultValue={filters.term}
-            className="workspace-input mt-1 bg-white"
-          />
-        </label>
-        {kind === "help" ? (
-          <label className="min-w-36 flex-1 text-sm font-semibold sm:max-w-48">
-            Topic
-            <select
-              name="topic"
-              defaultValue={filters.helpTopic ?? ""}
-              className="workspace-input mt-1 bg-white"
-            >
-              <option value="">All topics</option>
-              {Object.entries(helpTopicLabel).map(([topic, label]) => (
-                <option value={topic} key={topic}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <label className="min-w-36 flex-1 text-sm font-semibold sm:max-w-48">
-            Discipline
-            <select
-              name="discipline"
-              defaultValue={filters.discipline ?? ""}
-              className="workspace-input mt-1 bg-white"
-            >
-              <option value="">All disciplines</option>
-              {disciplines.map((discipline) => (
-                <option value={discipline} key={discipline}>
-                  {disciplineLabel[discipline]}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button className="inline-flex min-h-11 items-center gap-2 rounded-md bg-alloy px-4 text-sm font-semibold text-white">
-          <Search size={16} aria-hidden="true" />
-          Search
-        </button>
-      </form>
+      <ResourceSearchForm key={search} path={href} filters={filters} />
+      {showDiscipline && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 rounded-md border border-line bg-mineral px-3 text-sm">
+          <p role="status" className="py-2">
+            {filters.discipline ? (
+              <>
+                Discipline <strong className="ms-1">{disciplineLabel[filters.discipline]}</strong>
+              </>
+            ) : (
+              "That discipline is unavailable. Showing all disciplines."
+            )}
+          </p>
+          <ResourceLink
+            className={link + " min-h-11 underline"}
+            href={filterHref(href, { ...filters, discipline: null, page: 1 })}
+            onClick={(event) => {
+              if (
+                !event.button &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey
+              )
+                requestAnimationFrame(() =>
+                  document.getElementById("resource-query")?.focus({ preventScroll: true }),
+                );
+            }}
+          >
+            Clear discipline filter
+          </ResourceLink>
+        </div>
+      )}
       <KnowledgeResults path={href} filters={filters} />
       {kind === "help" && (
-        <a href={to("/resources/support")} className={link + " mt-4"}>
+        <ResourceLink href={"/resources/support"} className={link + " mt-4"}>
           Contact support <ArrowRight size={16} aria-hidden="true" />
-        </a>
+        </ResourceLink>
       )}
     </article>
   );
@@ -219,9 +249,14 @@ export function KnowledgeArticle({ kind, slug }: { kind: ResourceKind; slug: str
   const { href, title: heading } = library[kind];
   const load = useMemo(() => loadKnowledge(kind, slug), [kind, slug]);
   const query = useCustomerData(slug, load);
+  const guide = kind === "guide" && query.state.status === "ready" ? query.state.value.entry : null;
+  const minutes = estimateReadingMinutes(guide?.body);
+  const libraryHref = guide?.discipline
+    ? href + "?" + new URLSearchParams({ discipline: guide.discipline })
+    : href;
   return (
     <article className={layout}>
-      <BackLink href={href}>{heading}</BackLink>
+      <BackLink href={libraryHref}>{heading}</BackLink>
       <DataView {...query}>
         {({ entry, local }) =>
           entry ? (
@@ -230,6 +265,7 @@ export function KnowledgeArticle({ kind, slug }: { kind: ResourceKind; slug: str
                 <p className="text-sm font-semibold text-volt-text">
                   {kindLabel[entry.kind]}
                   {entry.discipline ? " · " + disciplineLabel[entry.discipline] : ""}
+                  {minutes !== null && ` · ${minutes} min read`}
                 </p>
                 <h1 className={title + " mt-2 wrap-anywhere"}>{entry.title}</h1>
                 <p className="mt-2 max-w-2xl text-muted wrap-anywhere">{entry.summary}</p>

@@ -1,10 +1,12 @@
 import { customerRoutes } from "@/workspace/navigation";
 import { usePageAnchors } from "@/lib/use-page-anchors";
 import { howItWorksHref } from "@/data/navigation";
-import { currentRoute, to } from "@/lib/routes";
-import { lazy, Suspense, useEffect } from "react";
+import { replaceAppLocation, to } from "@/lib/routes";
+import { useRoutePath } from "@/resources/navigation";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { PageLoading } from "@/components/layout/PageLoading";
 import { CustomProjectBanner } from "@/sections/home/CustomProjectBanner";
 import { HomePage } from "@/pages/HomePage";
 import { PlannedRoutePage } from "@/pages/PlannedRoutePage";
@@ -59,7 +61,7 @@ const AccountPage = lazy(() =>
 function SignupRedirect() {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    window.location.replace(authEntry("/signup", safeAuthDestination(query.get("next"))));
+    replaceAppLocation(authEntry("/signup", safeAuthDestination(query.get("next"))));
   }, []);
   return (
     <p role="status" className="mx-auto w-full max-w-337 px-5 py-20">
@@ -100,7 +102,16 @@ const authPages = {
  */
 export default function App() {
   usePageAnchors();
-  const path = currentRoute();
+  const path = useRoutePath();
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches) return;
+    const animation = mainRef.current?.animate?.([{ opacity: 0.92 }, { opacity: 1 }], {
+      duration: 180,
+      easing: "ease-out",
+    });
+    return () => animation?.cancel();
+  }, [path]);
   const workspace =
     customerRoutes.some((route) => route.href === path) ||
     path === ticketPath ||
@@ -122,23 +133,28 @@ export default function App() {
             Skip to content
           </a>
           <SiteHeader currentPath={path} />
-          <main id="main" className={authPage ? "min-h-[calc(100svh-4rem)] flex-1" : "flex-1"}>
+          <main
+            id="main"
+            ref={mainRef}
+            tabIndex={-1}
+            className={authPage ? "min-h-[calc(100svh-4rem)] flex-1" : "flex-1"}
+          >
             {workspace ? (
               <Suspense fallback={<PageLoading />}>
                 <AccountPage path={path} />
               </Suspense>
             ) : resources || ["/docs", "/faq", "/contact", "/about"].includes(path) ? (
               <Suspense fallback={<PageLoading />}>
-                <ResourcePage path={path} />
+                <ResourcePage key={path} path={path} />
               </Suspense>
             ) : authPage ? (
-              <Suspense fallback={<PageLoading />}>{authPage}</Suspense>
+              <Suspense fallback={<PageLoading layout="form" />}>{authPage}</Suspense>
             ) : path === "/" ? (
               <HomePage />
             ) : path === "/how-it-works" ? (
               <HowItWorksRedirect />
             ) : path === "/projects" ? (
-              <Suspense fallback={<PageLoading />}>
+              <Suspense fallback={<PageLoading layout="catalog" />}>
                 <ProjectsPage />
               </Suspense>
             ) : path.startsWith("/projects/") ? (
@@ -147,7 +163,7 @@ export default function App() {
                   const slug = decodeURIComponent(path.slice("/projects/".length)).trim();
                   if (!slug) return <PlannedRoutePage path={path} />;
                   return (
-                    <Suspense fallback={<PageLoading />}>
+                    <Suspense fallback={<PageLoading layout="split" />}>
                       <ProjectDetailPage slug={slug} />
                     </Suspense>
                   );
@@ -156,7 +172,7 @@ export default function App() {
                 }
               })()
             ) : path === "/custom-project" ? (
-              <Suspense fallback={<PageLoading />}>
+              <Suspense fallback={<PageLoading layout="split" />}>
                 <CustomProjectPage />
               </Suspense>
             ) : path === "/cart" ? (
@@ -164,7 +180,7 @@ export default function App() {
                 <CartPage />
               </Suspense>
             ) : path === "/checkout" ? (
-              <Suspense fallback={<PageLoading />}>
+              <Suspense fallback={<PageLoading layout="split" />}>
                 <CheckoutPage />
               </Suspense>
             ) : path === "/checkout/return" ? (
@@ -175,21 +191,14 @@ export default function App() {
               <PlannedRoutePage path={path} />
             )}
           </main>
-          {!authPage && !resources && path !== "/projects" && path !== "/custom-project" && (
-            <CustomProjectBanner />
-          )}
+          {!authPage &&
+            !resources &&
+            path !== "/projects" &&
+            !path.startsWith("/projects/") &&
+            path !== "/custom-project" && <CustomProjectBanner />}
           <SiteFooter currentPath={path} />
         </div>
       </AuthProvider>
     </CartProvider>
-  );
-}
-
-function PageLoading() {
-  return (
-    <div className="mx-auto w-full max-w-337 px-5 py-20 sm:px-8" role="status">
-      <p className="text-sm text-muted">Loading page content…</p>
-      <div className="mt-6 h-2 w-48 animate-pulse rounded-full bg-paper-deep" />
-    </div>
   );
 }

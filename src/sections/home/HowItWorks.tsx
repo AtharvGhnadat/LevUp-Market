@@ -118,9 +118,9 @@ export function HowItWorks() {
     <section
       id="how-it-works"
       aria-labelledby="how-title"
-      className="scroll-mt-24 min-[88rem]:scroll-mt-28 border-b border-alloy/15 bg-mineral py-[clamp(1.75rem,6svh,4.5rem)]"
+      className="scroll-mt-3 border-b border-alloy/15 bg-mineral py-[clamp(1.75rem,6svh,4.5rem)]"
     >
-      <Container className="@container">
+      <Container className="section-reveal @container">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="h-0.5 w-6 shrink-0 bg-volt" aria-hidden="true" />

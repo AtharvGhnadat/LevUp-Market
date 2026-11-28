@@ -3,13 +3,42 @@ import path from "node:path";
 import { logger } from "../lib/logger";
 import { demoProjects } from "../data/demo-projects";
 import { getProjectDetail } from "../data/project-details";
+import { getSupabaseAdminClient, isSupabaseAdminConfigured } from "./supabase-admin";
 
 export type CashfreeEnvironment = "sandbox" | "production";
+export type OrderDeliveryMethod = "digital" | "physical_kit" | "hybrid";
 
 export type OrderItemInput = {
   slug: string;
+  packageId?: string;
   packageName?: string;
+  deliveryMethod?: OrderDeliveryMethod;
   addOnIds?: string[];
+};
+
+export type ValidatedOrderLine = {
+  projectId: string;
+  projectSlug: string;
+  projectTitle: string;
+  packageId?: string;
+  packageName: string;
+  deliveryMethod: OrderDeliveryMethod;
+  unitPricePaise: number;
+  deliveryFeePaise: number;
+  lineTotalPaise: number;
+  packageSnapshot: Record<string, unknown>;
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const LEGACY_TO_EDITION: Record<string, string> = {
+  basic: "Pro",
+  standard: "Elite",
+  premium: "Ultimate",
+};
+const EDITION_TO_LEGACY: Record<string, string> = {
+  pro: "Basic",
+  elite: "Standard",
+  ultimate: "Premium",
 };
 
 export type CreateOrderParams = {
@@ -153,15 +182,28 @@ export function calculateAuthoritativeTotal(params: {
     throw new Error("Cannot calculate order total: no items specified.");
   }
 
+  const seenSlugs = new Set<string>();
   let totalPaise = 0;
 
   for (const item of itemsToCalculate) {
+    if (seenSlugs.has(item.slug)) {
+      throw new Error(`Duplicate project in order payload: ${item.slug}`);
+    }
+    seenSlugs.add(item.slug);
+
     const details = getProjectDetail(item.slug);
     if (details) {
+      const requested = (item.packageName || "standard").toLowerCase();
+      const normalizedLegacy = (EDITION_TO_LEGACY[requested] || requested).toLowerCase();
       const selectedPackage =
-        details.packages.find(
-          (p) => p.name.toLowerCase() === (item.packageName || "standard").toLowerCase(),
-        ) || details.packages[0];
+        details.packages.find((p) => {
+          const nameLower = p.name.toLowerCase();
+          return (
+            nameLower === requested ||
+            nameLower === normalizedLegacy ||
+            LEGACY_TO_EDITION[nameLower]?.toLowerCase() === requested
+          );
+        }) || details.packages[0];
       let itemPrice = selectedPackage?.price ?? 249900;
 
       if (item.addOnIds && item.addOnIds.length > 0) {
@@ -187,6 +229,88 @@ export function calculateAuthoritativeTotal(params: {
 
   const totalRupees = Math.round((totalPaise / 100) * 100) / 100;
   return { totalPaise, totalRupees };
+}
+
+type DbValidatedSelectionResponse = {
+  items: ValidatedOrderLine[];
+  subtotalPaise: number;
+};
+
+/**
+ * Resolves authoritative order totals and validates package availability + delivery method
+ * against PostgreSQL via Supabase Admin when database packages are supplied or DB is active.
+ */
+export async function resolveAuthoritativeOrder(params: {
+  items?: OrderItemInput[];
+  projectSlug?: string;
+  packageName?: string;
+}): Promise<{
+  totalPaise: number;
+  totalRupees: number;
+  validatedLines: ValidatedOrderLine[];
+}> {
+  const itemsToValidate: OrderItemInput[] =
+    params.items && params.items.length > 0
+      ? params.items
+      : params.projectSlug
+        ? [{ slug: params.projectSlug, packageName: params.packageName || "Elite" }]
+        : [];
+
+  if (itemsToValidate.length === 0) {
+    throw new Error("Cannot calculate order total: no items specified.");
+  }
+
+  const hasDatabasePackageIds = itemsToValidate.some(
+    (item) => typeof item.packageId === "string" && UUID_PATTERN.test(item.packageId),
+  );
+  const allRecognizedStatic = itemsToValidate.every(
+    (item) =>
+      Boolean(getProjectDetail(item.slug)) ||
+      demoProjects.some((project) => project.slug === item.slug),
+  );
+
+  if (isSupabaseAdminConfigured() && (hasDatabasePackageIds || !allRecognizedStatic)) {
+    const payload = itemsToValidate.map((item) => ({
+      projectSlug: item.slug,
+      packageId: item.packageId ?? "",
+      deliveryMethod: item.deliveryMethod ?? "digital",
+    }));
+
+    const { data, error } = await getSupabaseAdminClient().rpc("validate_project_selection", {
+      p_items: payload,
+    });
+
+    if (error || !data || typeof data !== "object") {
+      throw new Error(error?.message || "Selected package or delivery method is unavailable.");
+    }
+
+    const validated = data as DbValidatedSelectionResponse;
+    if (!Array.isArray(validated.items) || validated.items.length === 0) {
+      throw new Error("Order selection could not be verified.");
+    }
+
+    const totalPaise = validated.subtotalPaise;
+    const totalRupees = Math.round((totalPaise / 100) * 100) / 100;
+    return { totalPaise, totalRupees, validatedLines: validated.items };
+  }
+
+  const syncTotals = calculateAuthoritativeTotal(params);
+  const validatedLines: ValidatedOrderLine[] = itemsToValidate.map((item) => ({
+    projectId: item.slug,
+    projectSlug: item.slug,
+    projectTitle: item.slug,
+    packageId: item.packageId,
+    packageName: item.packageName || "Elite",
+    deliveryMethod: item.deliveryMethod || "digital",
+    unitPricePaise: syncTotals.totalPaise,
+    deliveryFeePaise: 0,
+    lineTotalPaise: syncTotals.totalPaise,
+    packageSnapshot: {
+      editionName: item.packageName || "Elite",
+      deliveryMethod: item.deliveryMethod || "digital",
+    },
+  }));
+  return { ...syncTotals, validatedLines };
 }
 
 /**
@@ -249,9 +373,9 @@ export async function createCashfreeOrder(
     return existing;
   }
 
-  // 3. Authoritative Pricing & Input Validation (S2)
+  // 3. Authoritative Pricing, Package Availability & Delivery Method Validation (S2)
   const validatedCustomer = validateCustomerDetails(params.customerDetails);
-  const { totalRupees } = calculateAuthoritativeTotal({
+  const { totalRupees } = await resolveAuthoritativeOrder({
     items: params.items,
     projectSlug: params.projectSlug,
   });

@@ -69,12 +69,12 @@ export function CatalogLoadingState({ view }: { view: "grid" | "list" }) {
           className="catalog-card overflow-hidden rounded-lg border border-line bg-white"
           aria-hidden="true"
         >
-          <figure className="aspect-4/3 bg-mineral-deep motion-safe:animate-pulse" />
-          <div className="space-y-3 p-4 motion-safe:animate-pulse">
-            <div className="h-3 w-1/3 rounded bg-mineral-deep" />
-            <div className="h-8 w-4/5 rounded bg-mineral-deep" />
-            <div className="h-8 rounded bg-mineral-deep" />
-            <div className="h-5 w-2/5 rounded bg-mineral-deep" />
+          <figure className="loading-placeholder aspect-4/3" />
+          <div className="space-y-3 p-4">
+            <div className="loading-placeholder h-3 w-1/3 rounded" />
+            <div className="loading-placeholder h-8 w-4/5 rounded" />
+            <div className="loading-placeholder h-8 rounded" />
+            <div className="loading-placeholder h-5 w-2/5 rounded" />
             <div className="h-10 border-t border-line" />
           </div>
         </div>

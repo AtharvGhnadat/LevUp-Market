@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 declare const __LEVUP_CATALOG_PREVIEW__: boolean;
+declare const __LEVUP_PUBLIC_HOME_URL__: string;
 
 declare module "@cashfreepayments/cashfree-js" {
   export interface CashfreeCheckoutOptions {

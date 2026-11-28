@@ -9,6 +9,39 @@ function header(page: Page) {
   return page.getByRole("banner");
 }
 
+test("the homepage reserves artwork space while keeping the hero actions available", async ({
+  page,
+}) => {
+  const artwork = "**/workbench/monochrome-electronics-kit-and-robot.webp";
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route(artwork, async (route) => {
+    await promise;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const hero = page.getByRole("region", { name: /Ideas become projects/ });
+  const image = hero.getByRole("img", { name: /electronics kit/ });
+  const skeleton = hero.locator(".loading-placeholder");
+  let initialHeight: number;
+  try {
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton).toHaveCSS("animation-name", "none");
+    await expect(hero.getByRole("link", { name: "Explore Projects" })).toBeVisible();
+    await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
+    initialHeight = (await image.boundingBox())!.height;
+    expect(initialHeight).toBeGreaterThan(0);
+  } finally {
+    resolve();
+  }
+  await expect(skeleton).toHaveCount(0);
+  const finalHeight = (await image.boundingBox())!.height;
+  expect(finalHeight).toBeCloseTo(initialHeight, 0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator("html")).toHaveCSS("scroll-behavior", "smooth");
+});
+
 test("About explains the two purchase paths and fits narrow screens", async ({ page }) => {
   await page.goto("/about");
   const about = page.getByRole("main").getByRole("article");
@@ -46,14 +79,12 @@ test("a pointer-opened navigation disclosure closes on Escape and keeps focus", 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/login");
   const header = page.getByRole("banner");
-  for (const name of ["Projects", "Resources"]) {
-    const trigger = header.getByRole("button", { name, exact: true });
-    await trigger.click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Escape");
-    await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(trigger).toBeFocused();
-  }
+  const trigger = header.getByRole("button", { name: "Projects", exact: true });
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(trigger).toBeFocused();
 });
 
 test("desktop Projects disclosure supports keyboard navigation and real category links", async ({
@@ -68,6 +99,7 @@ test("desktop Projects disclosure supports keyboard navigation and real category
   const allProjects = nav.getByRole("link", { name: "All projects", exact: true });
   const electronics = nav.getByRole("link", { name: "IoT & Electronics" });
 
+  await expect(projects).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -235,8 +267,9 @@ test("compact drawer manages focus, section links and the switch to desktop", as
 });
 
 test("cart indicator reflects adding and removing an actual project", async ({ page }) => {
+  await mockCatalog(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/projects/esp32-smart-irrigation-system");
+  await page.goto("/projects/esp32-smart-irrigation-controller");
   const banner = header(page);
   await expect(banner.getByRole("link", { name: "Cart, 0 items" })).toBeVisible();
   await page.getByRole("button", { name: "Add to Cart" }).click();

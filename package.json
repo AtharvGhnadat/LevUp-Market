@@ -1,12 +1,12 @@
 {
   "name": "levup-market",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.5.0-dev.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:catalog": "vite --mode catalog-preview --port 8444",
-    "build": "vite build",
+    "build": "node --import ./scripts/vite-build-environment.mjs ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

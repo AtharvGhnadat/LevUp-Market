@@ -1,6 +1,6 @@
 import { ArrowLeft, CircleCheck } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
-import { loadPublishedProject } from "@/catalog/catalog-repository";
+import { loadProjectDetailFromDb } from "@/catalog/project-detail-repository";
 import { useCatalogQuery } from "@/catalog/use-catalog-query";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -46,10 +46,14 @@ export function CatalogPreviewCheckout({ items }: { items: CartItem[] }) {
     async (signal: AbortSignal) => {
       return Promise.all(
         items.map(async ({ slug, configuration }): Promise<OrderLine> => {
-          const detail = await loadPublishedProject(slug, signal);
+          const detail = await loadProjectDetailFromDb(slug, signal);
           const selected = detail?.packages.find((item) => item.id === configuration?.packageId);
-          if (!detail?.project.preview || !selected) throw new Error("Test package unavailable");
-          return { slug, title: detail.project.title, amount: selected.price_paise };
+          if (!detail?.preview || !selected) throw new Error("Test package unavailable");
+          return {
+            slug,
+            title: detail.title,
+            amount: selected.pricePaise + (configuration?.deliveryFeePaise ?? 0),
+          };
         }),
       );
     },

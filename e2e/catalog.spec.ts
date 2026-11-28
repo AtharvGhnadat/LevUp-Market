@@ -146,7 +146,7 @@ test.describe("Storefront & Catalog Flow", () => {
     await expect(
       page.getByText("Support: 14 days. Included revisions: 1 within 7 days."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add to cart" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add to Cart" })).toBeVisible();
   });
 
   test("desktop results scroll independently while mobile uses the document", async ({ page }) => {

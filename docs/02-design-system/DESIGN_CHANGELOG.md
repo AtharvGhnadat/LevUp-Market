@@ -7,6 +7,14 @@
 
 ## History
 
+### [2026-11-29] Product Details storefront & sticky conversion choreography
+
+Redesigned the Product Details page (`/projects/:slug`) into a compact, commercial engineering layout under `checkpoint/v0.5.0-dev.3`:
+
+- **Gallery & sizing:** Vertical left thumbnail rail (`md+`) and mobile horizontal rail paired with a constrained `4:3` `object-contain` stage (`max-w-[34.5rem]` balanced `6 / 6` desktop hero split), hover preview, keyboard arrow switching, touch swipe, fullscreen `1.75x` zoom modal, and adaptive single-photo handling.
+- **Native two-stage sticky flow:** Replaced inner card scrolling with native sticky Hero left gallery paired alongside a taller right `ProductPurchaseCard` + `BuyerAssuranceCard` stack, transitioning cleanly to an animated left `DesktopPurchaseDock` (`280ms cubic-bezier(0.22, 1, 0.36, 1)`) once the Hero Add-to-Cart CTA scrolls past `.market-header`.
+- **Navigation & Unslop pass:** Added a subtle Mineral backdrop on `.market-header` to eliminate top-edge text bleed, fixed deterministic scroll-spy active tab tracking in `SectionStickyNav`, applied one-shot `RevealSection` entrances, consolidated repeated sections into **Deliverables & requirements**, and enforced the `4px` spacing grid and `1.5px` stroke Lucide icons across Mineral `#F1F2EC`, Alloy `#203735`, and Volt `#E56B3F`.
+
 ### [2026-11-24] About page purchase guidance
 
 The page opens with a catalog action and a labeled rover illustration. The ready-made and custom paths share one comparison section, and a compact package checklist explains files, hardware, delivery, and support. Phone layouts stack each section in reading order. The shared navigation, custom project banner, and footer remain part of the route.

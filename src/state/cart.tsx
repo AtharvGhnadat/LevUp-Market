@@ -15,12 +15,19 @@ import { isPreviewProjectSlug } from "@/catalog/catalog-state";
  * The PRD's server-validated cart, pricing and checkout replace this when the
  * commerce backend is connected — nothing here creates an order or takes payment.
  */
+export type CartDeliveryMethod = "digital" | "physical_kit" | "hybrid";
+
 export type CartConfiguration = {
   packageId?: string;
   packageName?: string;
+  deliveryMethod?: CartDeliveryMethod;
+  deliveryMethodLabel?: string;
+  deliveryEstimate?: string;
+  requiresShippingAddress?: boolean;
   selectedAddOnIds?: string[];
   quotedAddOnIds?: string[];
   packagePrice?: number;
+  deliveryFeePaise?: number;
   paidAddOnsTotal?: number;
   configurationTotal?: number;
 };
@@ -107,9 +114,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       announce(
         isPreviewProjectSlug(slug)
           ? `${title} added to your cart for test checkout.`
-          : configuration
-            ? `${title} (${configuration.packageName}) configuration saved to your cart. Checkout is not available yet.`
-            : `${title} added to your cart. Checkout is not available yet.`,
+          : configuration?.packageName
+            ? configuration.deliveryMethodLabel
+              ? `${title} (${configuration.packageName} · ${configuration.deliveryMethodLabel}) saved to your cart.`
+              : `${title} (${configuration.packageName}) configuration saved to your cart.`
+            : `${title} added to your cart.`,
       );
     },
     [announce],

@@ -15,6 +15,7 @@ describe("authentication return destinations", () => {
     ["/admin", "/dashboard"],
     ["/account/academic", "/account/academic"],
     ["/dashboard/orders?order=LP-07", "/dashboard/orders?order=LP-07"],
+    ["/resources/support?topic=order&order=LP-07", "/resources/support?topic=order&order=LP-07"],
     ["/account/missing", "/dashboard"],
     ["/checkout?source=cart#summary", "/checkout?source=cart#summary"],
     ["/projects/esp32-smart-irrigation-system", "/projects/esp32-smart-irrigation-system"],

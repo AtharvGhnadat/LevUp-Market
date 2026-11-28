@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
 
 export type AuthValues = Record<string, string>;
 export type AuthFieldErrors = Record<string, string | undefined>;
@@ -6,10 +6,12 @@ export type AuthFieldErrors = Record<string, string | undefined>;
 export function useAuthForm(
   validate: (values: AuthValues) => AuthFieldErrors,
   submit: (values: AuthValues) => Promise<void>,
+  sharedLock?: RefObject<boolean>,
 ) {
   const [errors, setErrors] = useState<AuthFieldErrors>({});
   const [pending, setPending] = useState(false);
-  const inFlight = useRef(false);
+  const localLock = useRef(false);
+  const inFlight = sharedLock ?? localLock;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

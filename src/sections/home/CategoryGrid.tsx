@@ -53,9 +53,9 @@ export function CategoryGrid() {
     <section
       id="categories"
       aria-labelledby="categories-title"
-      className="scroll-mt-24 border-b border-alloy/15 bg-mineral py-10 sm:py-14 lg:py-16"
+      className="scroll-mt-3 border-b border-alloy/15 bg-mineral py-10 sm:py-14 lg:py-16"
     >
-      <Container>
+      <Container className="section-reveal">
         {/* Section Header */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>

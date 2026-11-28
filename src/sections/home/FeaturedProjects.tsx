@@ -7,7 +7,7 @@ import { to } from "@/lib/routes";
 export function FeaturedProjects() {
   return (
     <section id="featured" aria-labelledby="featured-title" className="py-8 sm:py-10">
-      <Container>
+      <Container className="section-reveal">
         <div className="flex items-center justify-between gap-4">
           <h2
             id="featured-title"

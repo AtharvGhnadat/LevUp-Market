@@ -5,7 +5,12 @@ import { ProjectGuides } from "./resources/ProjectGuides";
 import { Documentation } from "./resources/Documentation";
 import { ContactSupport } from "./resources/ContactSupport";
 import { KnowledgeArticle, KnowledgeLibrary } from "./resources/KnowledgePages";
-import { kindRoutes, slugPattern, type ResourceKind } from "@/resources/model";
+import {
+  kindRoutes,
+  resourceLibraryRoutes,
+  slugPattern,
+  type ResourceKind,
+} from "@/resources/model";
 import { to } from "@/lib/routes";
 
 export function ResourcePage({ path }: { path: string }) {
@@ -22,9 +27,9 @@ export function ResourcePage({ path }: { path: string }) {
       break;
     }
   }
-  if (path === "/resources/guides") return <KnowledgeLibrary kind="guide" />;
-  if (path === "/resources/docs") return <KnowledgeLibrary kind="doc" />;
-  if (path === "/resources/help") return <KnowledgeLibrary kind="help" />;
+  if (path === resourceLibraryRoutes.guide) return <KnowledgeLibrary kind="guide" />;
+  if (path === resourceLibraryRoutes.doc) return <KnowledgeLibrary kind="doc" />;
+  if (path === resourceLibraryRoutes.help) return <KnowledgeLibrary kind="help" />;
   if (path === "/resources/support" || path === "/contact") return <ContactSupport />;
 
   if (path === "/resources/project-guidelines" || path === "/resources/project-guides") {

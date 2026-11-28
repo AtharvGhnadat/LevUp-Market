@@ -19,9 +19,17 @@ export type CheckoutCustomerDetails = {
   customerPhone: string;
 };
 
+export type OrderDeliveryMethod = "digital" | "physical_kit" | "hybrid";
+
 export type CreateOrderClientPayload = {
   orderAmount?: number;
-  items?: Array<{ slug: string; packageName?: string; addOnIds?: string[] }>;
+  items?: Array<{
+    slug: string;
+    packageId?: string;
+    packageName?: string;
+    deliveryMethod?: OrderDeliveryMethod;
+    addOnIds?: string[];
+  }>;
   customerDetails: CheckoutCustomerDetails;
   projectSlug?: string;
   projectTitle?: string;

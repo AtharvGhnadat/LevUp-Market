@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { DataView, SectionTitle, TextLink } from "@/components/workspace/WorkspaceUI";
+import { DataView, SectionTitle } from "@/components/workspace/WorkspaceUI";
 import { SettingsForm } from "@/components/workspace/SettingsForm";
+import { ResourceLink } from "@/components/layout/ResourceLink";
 import { ticketPath } from "@/resources/model";
 import { uploadResourceFile } from "@/resources/repository";
 import {
@@ -36,7 +37,9 @@ export function TicketConversation({
             <p className="mt-1 text-sm text-muted">
               This ticket could not be found for your account.
             </p>
-            <TextLink href={staff ? "/admin/support" : ticketPath}>Back to tickets</TextLink>
+            <ResourceLink className="workspace-link" href={staff ? "/admin/support" : ticketPath}>
+              Back to tickets
+            </ResourceLink>
           </div>
         )
       }
@@ -79,16 +82,34 @@ function ConversationView({
   }
   return (
     <div className="grid gap-5">
-      <TextLink href={staff ? "/admin/support" : ticketPath}>Back to tickets</TextLink>
+      <ResourceLink className="workspace-link" href={staff ? "/admin/support" : ticketPath}>
+        Back to tickets
+      </ResourceLink>
       <section className="rounded-lg border border-line bg-white p-4">
         <p className="text-sm font-medium text-volt-text">
           {statusLabel(ticket.status)} · {ticket.topic}
         </p>
         <h2 className="mt-1 font-display text-xl font-bold wrap-anywhere">{ticket.subject}</h2>
-        <p className="mt-1 text-sm text-muted">
-          {dateLabel(ticket.created_at)}
-          {ticket.order_id ? " · Order " + ticket.order_id : ""}
-        </p>
+        <p className="mt-1 text-sm text-muted">{dateLabel(ticket.created_at)}</p>
+        {ticket.order_id && (
+          <p className="mt-1 text-sm wrap-anywhere">
+            {staff ? (
+              "Order " + ticket.order_id
+            ) : (
+              <ResourceLink
+                className="workspace-link"
+                href={"/dashboard/orders?" + new URLSearchParams({ order: ticket.order_id })}
+              >
+                View order {ticket.order_id}
+              </ResourceLink>
+            )}
+          </p>
+        )}
+        {ticket.project_id && (
+          <p className="mt-1 text-sm wrap-anywhere">
+            Related project · {ticket.projects?.title ?? ticket.project_id}
+          </p>
+        )}
         <p className="mt-3 whitespace-pre-wrap wrap-anywhere">{ticket.body}</p>
       </section>
       {staff && <TicketControls ticket={ticket} staff={staff} reload={reload} />}

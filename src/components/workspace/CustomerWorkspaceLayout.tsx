@@ -4,7 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { useAuth } from "@/auth/auth-context";
 import { authEntry, safeAuthDestination } from "@/auth/auth-navigation";
 import { workspaceLinks, accountLink } from "@/workspace/navigation";
-import { to } from "@/lib/routes";
+import { currentRoute, replaceAppLocation, to } from "@/lib/routes";
 
 type Props = {
   path: string;
@@ -17,12 +17,17 @@ export function CustomerWorkspaceLayout({ path, title, description, children }: 
   const expired = state.status === "signed-out" && state.expired;
   const status = state.status;
   useEffect(() => {
-    if ((status === "signed-out" || status === "recovering") && !signOutPending && !signOutError) {
+    if (
+      currentRoute() === path &&
+      (status === "signed-out" || status === "recovering") &&
+      !signOutPending &&
+      !signOutError
+    ) {
       const params = new URLSearchParams({
-        next: safeAuthDestination(path + window.location.search),
+        next: safeAuthDestination(path + window.location.search + window.location.hash),
       });
       if (expired) params.set("reason", "expired");
-      window.location.replace(to("/login?" + params));
+      replaceAppLocation(to("/login?" + params));
     }
   }, [status, signOutError, signOutPending, expired, path]);
   useEffect(() => {

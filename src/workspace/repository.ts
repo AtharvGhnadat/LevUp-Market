@@ -1,4 +1,6 @@
 import { getSupabaseClient } from "@/lib/supabase";
+import { timeAuthOperation } from "@/auth/auth-timing";
+import { requestDeadline } from "@/lib/request-deadline";
 import type {
   Address,
   CustomerProfile,
@@ -20,19 +22,33 @@ const addressColumns = "id,recipient,phone,line1,line2,landmark,city,region,pin,
 const orderColumns =
   "id,status,total_paise,currency,created_at,order_items(id,project_id,package_name,projects(title,slug))";
 const ticketColumns = "id,topic,subject,body,status,created_at";
+const profileReads = new Map<string, Promise<CustomerProfile>>();
 
 function data<T>(result: { data: T | null; error: unknown }): T {
   if (result.error || result.data === null) throw new Error("Account service unavailable.");
   return result.data;
 }
-export async function loadProfile(owner: string): Promise<CustomerProfile> {
-  return data(
-    await getSupabaseClient().from("profiles").select(profileColumns).eq("id", owner).single(),
-  );
+export function loadProfile(owner: string): Promise<CustomerProfile> {
+  const pending = profileReads.get(owner);
+  if (pending) return pending;
+  const request = timeAuthOperation("profile.read", async () =>
+    data<CustomerProfile>(
+      await getSupabaseClient()
+        .from("profiles")
+        .select(profileColumns)
+        .eq("id", owner)
+        .abortSignal(requestDeadline(12_000))
+        .single(),
+    ),
+  ).finally(() => {
+    if (profileReads.get(owner) === request) profileReads.delete(owner);
+  });
+  profileReads.set(owner, request);
+  return request;
 }
 type ProfileChanges = Partial<Omit<CustomerProfile, "id">>;
 export async function saveProfile(owner: string, changes: ProfileChanges) {
-  return data(
+  const profile = data(
     await getSupabaseClient()
       .from("profiles")
       .update(changes)
@@ -40,6 +56,8 @@ export async function saveProfile(owner: string, changes: ProfileChanges) {
       .select(profileColumns)
       .single(),
   ) as CustomerProfile;
+  profileReads.delete(owner);
+  return profile;
 }
 export async function loadAddresses(owner: string) {
   const db = getSupabaseClient();

@@ -45,11 +45,12 @@ async function currentToken() {
     serviceWorkerRegistration: registration,
   });
 }
-async function associate(token: string, enabled: boolean) {
-  const { error } = await getSupabaseClient().rpc("set_push_device", {
+async function associate(token: string, enabled: boolean, signal?: AbortSignal) {
+  const request = getSupabaseClient().rpc("set_push_device", {
     device_token: token,
     enabled,
   });
+  const { error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw new Error("Device registration failed");
 }
 export async function enableDevice(owner: string) {
@@ -67,14 +68,23 @@ export async function refreshDevice(owner: string) {
   await associate(token, true);
   localStorage.setItem(key, owner);
 }
-export async function disableDevice(owner: string) {
+export async function disableDevice(owner: string, signal?: AbortSignal) {
   if (localStorage.getItem(key) !== owner) return;
   try {
-    if (Notification.permission === "granted") await associate(await currentToken(), false);
+    if (Notification.permission === "granted") {
+      const token = await currentToken();
+      if (!signal?.aborted && localStorage.getItem(key) === owner) {
+        await associate(token, false, signal);
+      }
+    }
   } finally {
-    await deleteToken(getMessaging(getFirebaseApp()));
-    localStorage.removeItem(key);
-    window.dispatchEvent(new Event("levup:push-consent"));
+    if (!signal?.aborted && localStorage.getItem(key) === owner) {
+      await deleteToken(getMessaging(getFirebaseApp()));
+      if (localStorage.getItem(key) === owner) {
+        localStorage.removeItem(key);
+        window.dispatchEvent(new Event("levup:push-consent"));
+      }
+    }
   }
 }
 export function listenForPush(reload: () => void) {

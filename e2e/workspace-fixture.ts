@@ -35,19 +35,22 @@ const writable: Record<string, string[]> = {
   ],
   customer_requests: ["id", "title", "category", "specification"],
   customer_tickets: ["id", "topic", "subject", "body"],
+  customer_support_replies: ["id", "ticket_id", "body"],
   customer_reply_reads: ["reply_id"],
 };
 const readers: Record<string, string> = {
   customer_reply_reads: "select * from customer_reply_reads",
   profiles: "select * from profiles",
   customer_addresses: "select * from customer_addresses",
-  customer_tickets: "select * from customer_tickets",
+  customer_tickets:
+    "select t.*,(select jsonb_build_object('title',p.title) from projects p where p.id=t.project_id) projects from customer_tickets t",
+  support_attachments: "select id,ticket_id,file_name,created_at from support_attachments",
   customer_requests: "select * from customer_requests",
   orders: `select o.id,o.status,o.currency,o.total_paise,o.created_at,o.user_id,coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'project_id',i.project_id,'package_name',i.package_name,'projects',(select jsonb_build_object('title',p.title,'slug',p.slug) from projects p where p.id=i.project_id))) from order_items i where i.order_id=o.id),'[]'::jsonb) order_items from orders o`,
   deliverable_entitlements:
     "select id,user_id,order_id,file_name,is_active from deliverable_entitlements",
   customer_support_replies:
-    "select r.id,r.body,r.created_at,t.user_id,coalesce((select jsonb_agg(jsonb_build_object('reply_id',rr.reply_id)) from customer_reply_reads rr where rr.reply_id=r.id),'[]'::jsonb) customer_reply_reads,jsonb_build_object('id',t.id,'subject',t.subject) customer_tickets from customer_support_replies r join customer_tickets t on t.id=r.ticket_id",
+    "select r.id,r.ticket_id,r.body,r.author_role,r.created_at,t.user_id,coalesce((select jsonb_agg(jsonb_build_object('reply_id',rr.reply_id)) from customer_reply_reads rr where rr.reply_id=r.id),'[]'::jsonb) customer_reply_reads,jsonb_build_object('id',t.id,'subject',t.subject) customer_tickets from customer_support_replies r join customer_tickets t on t.id=r.ticket_id",
 };
 
 export async function workspaceFixture(
@@ -98,7 +101,7 @@ export async function workspaceFixture(
       url = new URL(request.url()),
       table = url.pathname.split("/").pop() ?? "";
     if (
-      !Object.hasOwn(readers, table) ||
+      (!Object.hasOwn(readers, table) && table !== "submit_support_ticket") ||
       !request.headers().authorization?.endsWith(".synthetic-signature")
     )
       return route.fulfill({ status: 403, json: { message: "Fixture access denied" } });
@@ -106,8 +109,24 @@ export async function workspaceFixture(
     if (rejectWrite && method !== "GET")
       return route.fulfill({ status: 503, json: { message: "Fixture unavailable" } });
     try {
+      if (table === "submit_support_ticket") {
+        const input = request.postDataJSON();
+        const result = await db.query<{ id: string }>(
+          "select submit_support_ticket($1,$2,$3,$4,$5,$6) as id",
+          [
+            input.request_id,
+            input.issue_topic,
+            input.issue_subject,
+            input.issue_body,
+            input.related_order,
+            input.related_project,
+          ],
+        );
+        return route.fulfill({ json: result.rows[0].id });
+      }
       const id = url.searchParams.get("id")?.replace(/^eq\./, "");
-      const filter = id ? " where id=$1" : "";
+      const ticket = url.searchParams.get("ticket_id")?.replace(/^eq\./, "");
+      const filter = id ? " where id=$1" : ticket ? " where ticket_id=$1" : "";
       let rows: Record<string, unknown>[];
       if (table === "customer_reply_reads" && method === "POST") {
         const receipts = request.postDataJSON() as { reply_id: string }[];
@@ -131,7 +150,7 @@ export async function workspaceFixture(
               ].includes(table)
                 ? " order by created_at desc"
                 : ""),
-            id ? [id] : [],
+            id ? [id] : ticket ? [ticket] : [],
           )
         ).rows;
       } else if (method === "DELETE" && table === "customer_addresses" && id) {

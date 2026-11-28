@@ -1,9 +1,9 @@
 # LevUp Projects — Architecture Overview
 
-**Status:** Baseline documented  
-**Revision:** 1.1.0
+**Status:** Baseline + v0.5.0-dev.3 active architecture documented  
+**Revision:** 1.4.0
 
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-29
 
 **ADR reference:** [ADR-0001](adr/ADR-0001-architecture-baseline.md)
 
@@ -15,11 +15,12 @@
 Browser
   └── Vite 8 + React 19 SPA
         ├── Custom path-switch router (window.location.pathname)
-        ├── Tailwind CSS v4 design system
-        ├── Static TypeScript data files (catalog, categories, project details)
-        ├── localStorage cart (independent of customer identity)
-        ├── One customer auth provider using Supabase Auth
-        └── Protected workspace → Supabase Data API → owner-scoped PostgreSQL policies
+        ├── Tailwind CSS v4 design system (Mineral / Alloy / Volt)
+        ├── Database-backed catalog, Product Details & Resources repositories (with dev local fallback)
+        ├── localStorage cart preserving package + delivery snapshots (validated server-side at checkout)
+        ├── Shared Supabase Auth provider (email/password + Google via Firebase token exchange)
+        ├── Protected workspace & support desk → Supabase PostgreSQL RLS policies
+        └── Private Supabase Storage buckets (`project-deliverables`, `resource-files`) via Edge Functions
 ```
 
 The public storefront is a Vite SPA. Supabase Auth owns email and password identity, verification, recovery and session refresh. The workspace combines verified identity with private profile, address, order, entitlement, brief, ticket, reply and read-receipt records. A small repository owns the browser queries and their field projections. The authenticated layout handles guards, navigation and page hierarchy. The existing Cashfree gate controls payment availability.

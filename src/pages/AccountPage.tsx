@@ -67,7 +67,7 @@ export function AccountPage({ path }: { path: string }) {
             <ResourceStaffWorkspace owner={user.id} editorial={editorial} />
           ) : ticketId ? (
             idPattern.test(ticketId) ? (
-              <TicketConversation id={ticketId} />
+              <TicketConversation key={ticketId} id={ticketId} />
             ) : (
               <p>Ticket unavailable.</p>
             )

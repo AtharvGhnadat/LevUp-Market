@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { timeAuthOperation } from "@/auth/auth-timing";
 export function useUnreadReplies(owner?: string) {
   const [result, setResult] = useState<{ owner: string; unread: boolean } | null>(null);
   useEffect(() => {
@@ -9,7 +10,7 @@ export function useUnreadReplies(owner?: string) {
       const version = ++revision;
       try {
         const { hasUnreadReplies } = await import("@/workspace/repository");
-        const unread = await hasUnreadReplies(owner!);
+        const unread = await timeAuthOperation("inbox.unread", () => hasUnreadReplies(owner!));
         if (active && version === revision) setResult({ owner: owner!, unread });
       } catch {
         /* The inbox still opens when read status is unavailable. */

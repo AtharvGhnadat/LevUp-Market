@@ -1,7 +1,12 @@
-export const kindRoutes = {
+export const resourceLibraryRoutes = {
   guide: "/resources/guides",
-  doc: "/resources/docs/projects",
-  help: "/resources/help/articles",
+  doc: "/resources/docs",
+  help: "/resources/help",
+} as const;
+export const kindRoutes = {
+  guide: resourceLibraryRoutes.guide,
+  doc: `${resourceLibraryRoutes.doc}/projects`,
+  help: `${resourceLibraryRoutes.help}/articles`,
 } as const;
 export const disciplines = ["hardware", "software", "hybrid"] as const;
 export type Discipline = (typeof disciplines)[number];
@@ -9,13 +14,19 @@ export type ResourceKind = keyof typeof kindRoutes;
 export const disciplineLabel = { hardware: "Hardware", software: "Software", hybrid: "Hybrid" };
 export const kindLabel = { guide: "Guide", doc: "Documentation", help: "Help article" };
 export const helpTopicLabel = {
-  purchases: "Purchases",
-  files: "File access",
-  delivery: "Delivery",
-  changes: "Project changes",
-  account: "Account",
+  purchases: "Orders and Payments",
+  files: "Digital Downloads",
+  delivery: "Hardware Delivery",
+  changes: "Project Customization",
+  technical: "Technical Support",
+  account: "Account and Security",
 };
 export type HelpTopic = keyof typeof helpTopicLabel;
+export function readHelpTopic(value: string | null): HelpTopic | null {
+  return value && Object.prototype.hasOwnProperty.call(helpTopicLabel, value)
+    ? (value as HelpTopic)
+    : null;
+}
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const ticketPath = "/account/support/tickets";
@@ -42,14 +53,14 @@ export function knowledgeHref(entry: Pick<ResourceSummary, "kind" | "slug">) {
 }
 
 export function readKnowledgeFilters(params: URLSearchParams, kind?: ResourceKind) {
-  const discipline = disciplines.find((option) => option === params.get("discipline")) ?? null;
+  const requestedDiscipline = params.get("discipline");
+  const discipline = disciplines.find((option) => option === requestedDiscipline) ?? null;
   const inputPage = params.get("page") ?? "";
-  const page = /^[1-9][0-9]{0,2}$/.test(inputPage) ? Math.min(Number(inputPage), 100) : 1;
-  const topic = params.get("topic");
-  const helpTopic =
-    kind === "help" && topic && Object.prototype.hasOwnProperty.call(helpTopicLabel, topic)
-      ? (topic as HelpTopic)
-      : null;
+  const page =
+    (!requestedDiscipline || discipline) && /^[1-9][0-9]{0,2}$/.test(inputPage)
+      ? Math.min(Number(inputPage), 100)
+      : 1;
+  const helpTopic = kind === "help" ? readHelpTopic(params.get("topic")) : null;
   return {
     term: (params.get("q") ?? "").trim().slice(0, 120),
     kind: kind ?? null,

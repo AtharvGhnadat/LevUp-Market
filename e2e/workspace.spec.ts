@@ -384,8 +384,8 @@ base("public Resources, About and access controls work before login", async ({ p
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/projects");
   const header = page.getByRole("banner");
-  await header.getByRole("button", { name: "Resources", exact: true }).click();
-  await header.getByRole("link", { name: /^Project Guides/ }).click();
+  await header.getByRole("link", { name: "Resources", exact: true }).click();
+  await page.getByRole("link", { name: "Project Guides Browse guides", exact: true }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
     "Engineering Project Guides",
   );
@@ -396,8 +396,8 @@ base("public Resources, About and access controls work before login", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await header.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Site navigation" });
-  await drawer.locator("summary").filter({ hasText: "Resources" }).click();
-  await drawer.getByRole("link", { name: /^Help Center/ }).click();
+  await drawer.getByRole("link", { name: "Resources", exact: true }).click();
+  await page.getByRole("link", { name: "Help Center Get help", exact: true }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
     "Help Center & Buyer FAQs",
   );

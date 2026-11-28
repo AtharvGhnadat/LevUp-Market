@@ -6,9 +6,10 @@
 
 ## Project Status
 
-**Current state:** Figma Make frontend prototype — Vite + React SPA with static data.  
-**Active branch:** `chore/production-engineering-foundation`  
-**Production readiness:** ⚠️ Not production-ready. No backend, no authentication, no payments.
+**Platform version:** `0.5.0-dev.3` (`checkpoint/v0.5.0-dev.3`)  
+**Current state:** Vite + React SPA with DB-backed Product Details, Resources & Support Knowledge Hub, Customer Auth & Workspace, custom-project workflow, and private deliverable Edge Functions backed by Supabase PostgreSQL migrations.  
+**Active branch:** `feat/customer-workspace-rebuild`  
+**Hosted release readiness:** Verified locally (typecheck, ESLint, Prettier, 24/25 Vitest suites / 148/149 tests, 98/98 Playwright E2E, Vite build); Cashfree live activation, legal policy content, and hosted staging smoke checks remain gated prior to `main` release.
 
 ---
 
@@ -37,14 +38,16 @@ Then open [http://localhost:8443](http://localhost:8443).
 
 ### Available Scripts
 
-| Script         | Description                                |
-| -------------- | ------------------------------------------ |
-| `pnpm dev`     | Start Vite development server on port 8443 |
-| `pnpm build`   | Production build to `dist/`                |
-| `pnpm preview` | Preview production build                   |
-| `pnpm format`  | Format code with oxfmt                     |
-
-> Additional scripts (lint, typecheck, test) will be added in `chore/production-engineering-foundation`.
+| Script              | Description                                                 |
+| ------------------- | ----------------------------------------------------------- |
+| `pnpm dev`          | Start Vite development server on port 8443                  |
+| `pnpm build`        | Production build to `dist/` with bundle env checks          |
+| `pnpm preview`      | Preview production build                                    |
+| `pnpm lint`         | Run ESLint across repository                                |
+| `pnpm typecheck`    | Run TypeScript compiler checks (`tsc --noEmit`)             |
+| `pnpm format:check` | Verify Prettier formatting across repository                |
+| `pnpm test`         | Run Vitest unit and PGlite database integration test suites |
+| `pnpm test:e2e`     | Run Chromium end-to-end tests via Playwright                |
 
 ---
 
@@ -52,36 +55,38 @@ Then open [http://localhost:8443](http://localhost:8443).
 
 ```
 src/
-├── App.tsx              # Root; custom path-switch router
-├── index.css            # Design tokens + Tailwind CSS v4
-├── catalog/             # Catalog filter/sort state
-├── components/          # Reusable UI components
-│   ├── brand/           # Logo
-│   ├── catalog/         # Catalog page components
-│   ├── layout/          # Header, Footer, Menu, Search
-│   ├── project-detail/  # Project detail components
-│   └── ui/              # Primitives (Button, Container, Eyebrow)
-├── data/                # Static demonstration data (temporary)
-├── lib/                 # Utilities (cn, format, image, routes)
-├── pages/               # Page-level components
-├── sections/home/       # Homepage sections
-└── state/cart.tsx       # Client-side cart (localStorage only)
+├── App.tsx                  # Root; history router and route guards
+├── index.css                # Mineral/Alloy/Volt tokens + Tailwind CSS v4
+├── auth/                    # Supabase Auth provider, Google exchange, PKCE links
+├── catalog/                 # Catalog & DB-backed Product Details repositories
+├── components/              # Reusable UI, layout, workspace & project-detail panels
+├── custom-project/          # Engineering brief form state, validation & PDF export
+├── lib/                     # Utilities (cn, format, image, routes, logger, cashfree)
+├── notifications/           # In-app notification & preference checks
+├── pages/                   # Public storefront, workspace, auth & Resources pages
+├── resources/               # Guides, FAQs, search suggestions & support repository
+├── server/                  # Fail-closed server-side Cashfree & Supabase helpers
+├── state/cart.tsx           # Persistent cart snapshot (server-validated at checkout)
+└── workspace/               # Customer dashboard & order records
+supabase/
+├── functions/               # project-files & resource-files Edge Functions
+└── migrations/              # 12 sequential PostgreSQL + RLS migrations
 ```
 
-**Target architecture:** Next.js App Router + Supabase + Cashfree + Vercel  
-See [docs/01-architecture/ARCHITECTURE.md](docs/01-architecture/ARCHITECTURE.md) for the full plan.
+**Target production stack:** Next.js App Router + Supabase + Cashfree + Vercel  
+See [docs/01-architecture/ARCHITECTURE.md](docs/01-architecture/ARCHITECTURE.md) and [ARCHITECTURE_VERSION.md](ARCHITECTURE_VERSION.md) for current revision `1.4.0`.
 
 ---
 
 ## Brand
 
-| Token               | Value              |
-| ------------------- | ------------------ |
-| Primary background  | `#F7F8F5` (paper)  |
-| Primary text / dark | `#172D38` (ink)    |
-| Brand accent        | `#D97736` (copper) |
-| Display font        | Manrope Variable   |
-| Body font           | Inter Variable     |
+| Token               | Value               |
+| ------------------- | ------------------- |
+| Primary background  | `#F1F2EC` (Mineral) |
+| Primary text / dark | `#203735` (Alloy)   |
+| Brand accent        | `#E56B3F` (Volt)    |
+| Display font        | Manrope Variable    |
+| Body font           | IBM Plex Sans       |
 
 See [docs/02-design-system/COLOR_TOKENS.md](docs/02-design-system/COLOR_TOKENS.md) for the full token set.
 

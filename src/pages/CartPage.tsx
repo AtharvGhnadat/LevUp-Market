@@ -54,10 +54,13 @@ export function CartPage() {
                     >
                       <div className="flex-1 space-y-1">
                         <span className="inline-block rounded-md bg-mineral px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-alloy">
-                          {preview
-                            ? "Test package"
-                            : item.configuration?.packageName || "Standard Package"}
+                          {preview ? "Test package" : item.configuration?.packageName || "Elite"}
                         </span>
+                        {item.configuration?.deliveryMethodLabel && (
+                          <span className="ml-2 inline-block rounded-md bg-mineral-deep px-2.5 py-0.5 text-[0.6875rem] font-medium text-muted">
+                            {item.configuration.deliveryMethodLabel}
+                          </span>
+                        )}
                         <h2 className="font-display text-base font-semibold text-alloy">
                           <a
                             href={to(

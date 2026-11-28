@@ -14,7 +14,7 @@ export function HeaderSearch({ ref, onOpen }: { ref: Ref<HTMLButtonElement>; onO
       className="nav-icon-control market-search"
     >
       <Search aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.75} />
-      <span className="hidden truncate text-sm text-muted sm:block">Search projects</span>
+      <span className="hidden truncate text-sm text-muted min-[45rem]:block">Search projects</span>
     </button>
   );
 }

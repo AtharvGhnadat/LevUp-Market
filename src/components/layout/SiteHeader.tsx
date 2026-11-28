@@ -11,6 +11,8 @@ import { AccountNavigation } from "./AccountNavigation";
 import { HeaderSearch } from "./HeaderSearch";
 import { MobileMenu } from "./MobileMenu";
 import { NavDropdown } from "./NavDropdown";
+import { resourceNavCurrent } from "@/resources/navigation";
+import { ResourceLink } from "./ResourceLink";
 import { SearchDialog } from "./SearchDialog";
 
 const desktopNavigation = "(min-width: 75rem)";
@@ -112,7 +114,13 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
               </li>
             ))}
             <li>
-              <NavDropdown currentPath={currentPath} resources />
+              <ResourceLink
+                href="/resources"
+                className="nav-site-link"
+                aria-current={resourceNavCurrent(currentPath)}
+              >
+                Resources
+              </ResourceLink>
             </li>
             <li>
               <a

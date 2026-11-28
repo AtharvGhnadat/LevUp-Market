@@ -129,12 +129,21 @@ export default defineConfig(({ command, mode }) => {
     }
   }
 
+  const productionHost = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
+  const publicHomeUrl =
+    command === "build" && mode === "production" && productionHost
+      ? resolvePublicHomeUrl(
+          loadEnv(mode, process.cwd(), "LEVUP_PUBLIC_SITE_URL").LEVUP_PUBLIC_SITE_URL,
+        )
+      : "";
+
   // .figma/make/deploy-preview passes `--mode development` for cached-preview builds.
   const emitSourcemaps = mode === "development";
 
   return {
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : "/",
     define: {
+      __LEVUP_PUBLIC_HOME_URL__: JSON.stringify(publicHomeUrl),
       __LEVUP_CATALOG_PREVIEW__: JSON.stringify(
         command === "serve" && process.env.LEVUP_LOCAL_CATALOG !== "false",
       ),
@@ -147,7 +156,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwindcss(),
       cashfreeApiPlugin(),
-      figmaSiteConfiguration(siteConfiguration),
+      figmaSiteConfiguration(siteConfiguration, publicHomeUrl),
       figmaErrorOverlayReplay(),
       figmaReactRefreshBoundaryFallback(),
       figmaMakeKitPlugin({ storiesGlob: "/src/**/*.stories.{ts,tsx,js,jsx}" }),
@@ -172,6 +181,27 @@ export default defineConfig(({ command, mode }) => {
     },
   };
 });
+
+function resolvePublicHomeUrl(value?: string): string {
+  if (!value?.trim()) return "";
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new Error("LEVUP_PUBLIC_SITE_URL must be the HTTPS origin of the public site.");
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error("LEVUP_PUBLIC_SITE_URL must be the HTTPS origin of the public site.");
+  }
+  return url.href;
+}
 
 type FigmaSiteConfiguration = {
   title?: string;
@@ -201,7 +231,7 @@ type FigmaSiteConfiguration = {
 };
 
 /** Applies /.figma/make/site.json to the generated document shell. */
-function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
+function figmaSiteConfiguration(config: FigmaSiteConfiguration, publicHomeUrl: string): Plugin {
   function sanitizeHtmlValue(value: string | undefined): string {
     return value?.replace(/[^a-zA-Z0-9_-]/g, "") || "";
   }
@@ -217,14 +247,21 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
   // Imported HTML keeps its own favicon. New Makes use PNG because Google Search does not
   // support SVG favicons, even though browsers do.
   const favicon = config.icons?.icon ?? "/favicon.png";
-  const socialImage = config.openGraph?.image ?? "";
+  const socialImage =
+    config.openGraph?.image ??
+    (publicHomeUrl ? new URL("workbench/engineering-workbench.jpg", publicHomeUrl).href : "");
   const language = sanitizeHtmlValue(config.language) || "en";
   const googleAnalyticsId = sanitizeHtmlValue(config.analytics?.googleAnalyticsId);
   const headStart = config.customScripts?.headStart ?? "";
   const headEnd = config.customScripts?.headEnd ?? "";
   const bodyStart = config.customScripts?.bodyStart ?? "";
   const bodyEnd = config.customScripts?.bodyEnd ?? "";
-  const robotsTxt = config.robots?.index === false ? "User-agent: *\nDisallow: /\n" : "";
+  const noIndex = config.robots?.index === false && !publicHomeUrl;
+  const robotsTxt = publicHomeUrl
+    ? `User-agent: *\nAllow: /\nSitemap: ${new URL("sitemap.xml", publicHomeUrl).href}\n`
+    : noIndex
+      ? "User-agent: *\nDisallow: /\n"
+      : "";
 
   return {
     name: "figma-site-configuration",
@@ -244,6 +281,13 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
         fileName: "robots.txt",
         source: robotsTxt,
       });
+      if (publicHomeUrl) {
+        this.emitFile({
+          type: "asset",
+          fileName: "sitemap.xml",
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeHtmlText(publicHomeUrl)}</loc></url>\n</urlset>\n`,
+        });
+      }
     },
     transformIndexHtml: {
       order: "pre",
@@ -256,7 +300,14 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
         result = replaceHtmlCommentSlot(result, "figma:body-start", bodyStart);
         result = replaceHtmlCommentSlot(result, "figma:body-end", bodyEnd);
 
-        const tags: HtmlTagDescriptor[] = [];
+        const tags: HtmlTagDescriptor[] = [
+          { tag: "meta", attrs: { property: "og:type", content: "website" }, injectTo: "head" },
+          {
+            tag: "meta",
+            attrs: { property: "og:site_name", content: "LevUp Projects" },
+            injectTo: "head",
+          },
+        ];
         if (description) {
           tags.push({
             tag: "meta",
@@ -264,7 +315,7 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
             injectTo: "head",
           });
         }
-        if (config.robots?.index === false) {
+        if (noIndex) {
           tags.push({
             tag: "meta",
             attrs: { name: "robots", content: "noindex, nofollow" },
