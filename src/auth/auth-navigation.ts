@@ -8,6 +8,7 @@ const returnPaths = new Set([
   ...customerRoutes.map((route) => route.href),
   "/cart",
   "/checkout",
+  "/checkout/return",
   "/custom-project",
   "/projects",
   "/resources/support",

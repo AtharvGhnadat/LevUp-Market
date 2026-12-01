@@ -62,7 +62,12 @@ export type Order = {
     projects: { title: string; slug: string } | null;
   }[];
 };
-export type Entitlement = { id: string; order_id: string; file_name: string };
+export type Entitlement = {
+  id: string;
+  order_id: string;
+  file_name: string;
+  catalog_file_id?: string | null;
+};
 export type CustomerRequest = {
   id: string;
   title: string;

@@ -15,6 +15,10 @@ The header uses direct links with a matching mobile menu. The catalog adjusts ca
 
 Project Guides, Documentation, and Help Center use dedicated browsing and article layouts. The support entry uses a shorter contact flow and surfaces the signed-in ticket route.
 
+### [2026-12-02] Checkout
+
+Cart, checkout, and payment return use LevUp branding and order summaries. Checkout shows delivery fields for hardware, and the return screen reflects the server?s payment status. Customers can open paid orders and download branded receipts from the workspace.
+
 ### [2026-11-29] Product Details storefront & sticky conversion choreography
 
 Redesigned the Product Details page (`/projects/:slug`) into a compact, commercial engineering layout under `checkpoint/v0.5.0-dev.3`:

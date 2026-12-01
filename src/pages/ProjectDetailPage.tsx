@@ -81,9 +81,14 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
   const project = state.status === "ready" ? state.data : null;
 
   const [selectedSlug, setSelectedSlug] = useState(slug);
-  const [selectedPackageId, setSelectedPackageId] = useState("");
-  const [selectedDeliveryMethod, setSelectedDeliveryMethod] =
-    useState<DeliveryMethodCode>("digital");
+  const cartEdit =
+    new URLSearchParams(window.location.search).get("edit") === "cart"
+      ? items.find((item) => item.slug === slug)?.configuration
+      : undefined;
+  const [selectedPackageId, setSelectedPackageId] = useState(cartEdit?.packageId ?? "");
+  const [selectedDeliveryMethod, setSelectedDeliveryMethod] = useState<DeliveryMethodCode>(
+    cartEdit?.deliveryMethod ?? "digital",
+  );
   const [isHeroPassed, setIsHeroPassed] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [addFeedback, setAddFeedback] = useState(false);
@@ -253,6 +258,8 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
     if (!project || !activePackage || !activePackage.isAvailable || isAdding) return;
     setIsAdding(true);
     add(project.slug, project.title, {
+      projectId: project.id,
+      imageUrl: project.primaryImageUrl,
       packageId: activePackage.id,
       packageName: activePackage.name,
       deliveryMethod: effectiveDeliveryMethod,

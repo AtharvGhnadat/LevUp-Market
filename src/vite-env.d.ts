@@ -10,7 +10,7 @@ declare module "@cashfreepayments/cashfree-js" {
   }
 
   export interface CashfreeInstance {
-    checkout(options: CashfreeCheckoutOptions): Promise<void>;
+    checkout(options: CashfreeCheckoutOptions): Promise<unknown>;
   }
 
   export interface CashfreeLoadOptions {

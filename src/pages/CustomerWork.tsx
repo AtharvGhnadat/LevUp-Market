@@ -28,6 +28,12 @@ import { ProfileChecklist } from "./CustomerSettings";
 import { ticketPath } from "@/resources/model";
 import { ResourceLink } from "@/components/layout/ResourceLink";
 import { SupportRequestForm } from "./resources/SupportRequestForm";
+import { HardwareStatus, ReceiptButton } from "./CheckoutReturnPage";
+import { checkoutReturnPath } from "@/commerce/cart-selection";
+import { OrderSummary } from "@/commerce/OrderSummary";
+import { paymentStatus } from "@/lib/cashfree";
+import { downloadProjectDeliverable } from "@/catalog/project-detail-repository";
+import { orderPattern } from "../../supabase/functions/_shared/commerce-types";
 
 function orderUrl(id: string) {
   return "/dashboard/orders?" + new URLSearchParams({ order: id });
@@ -197,7 +203,17 @@ function OrderDetail({ owner, id }: { owner: string; id: string }) {
               ) : (
                 <p className="text-muted">This order has no recorded packages.</p>
               )}
-              <TextLink href="/dashboard/support">Get order support</TextLink>
+              {orderPattern.test(o.id) && (
+                <CommerceOrderDetails
+                  key={o.id}
+                  owner={owner}
+                  orderId={o.id}
+                  pending={o.status === "pending_payment"}
+                />
+              )}
+              <TextLink href={"/dashboard/support?" + new URLSearchParams({ order: o.id })}>
+                Get order support
+              </TextLink>
             </>
           ) : (
             <EmptyState title="Order unavailable" href="/dashboard/orders" action="View my orders">
@@ -207,6 +223,68 @@ function OrderDetail({ owner, id }: { owner: string; id: string }) {
         }
       </DataView>
     </>
+  );
+}
+
+function CommerceOrderDetails({
+  owner,
+  orderId,
+  pending,
+}: {
+  owner: string;
+  orderId: string;
+  pending: boolean;
+}) {
+  const load = useCallback(() => paymentStatus(orderId), [orderId]);
+  const query = useCustomerData(owner, load);
+  return (
+    <div className="mt-4 space-y-4">
+      {pending && <TextLink href={checkoutReturnPath(orderId)}>Check or continue payment</TextLink>}
+      <DataView {...query}>
+        {(order) => (
+          <>
+            <OrderSummary quote={order.quote} />
+            {order.fulfillment && <HardwareStatus fulfillment={order.fulfillment} />}
+            {order.hasReceipt && <ReceiptButton orderId={orderId} />}
+          </>
+        )}
+      </DataView>
+    </div>
+  );
+}
+
+function CatalogFileDownload({ id, name }: { id: string; name: string }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  async function download() {
+    setPending(true);
+    setError(false);
+    try {
+      await downloadProjectDeliverable(id);
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="workspace-row flex-wrap">
+      <span className="min-w-0 font-semibold wrap-anywhere">{name}</span>
+      <button
+        type="button"
+        className="workspace-link min-h-11"
+        onClick={() => void download()}
+        disabled={pending}
+        aria-label={"Download " + name}
+      >
+        {pending ? "Authorizing…" : "Download"}
+      </button>
+      {error && (
+        <p role="alert" className="basis-full text-sm text-red-800">
+          This file could not be opened. Try again or contact support.
+        </p>
+      )}
+    </div>
   );
 }
 export function CustomerProjects({ owner }: { owner: string }) {
@@ -235,15 +313,23 @@ export function CustomerProjects({ owner }: { owner: string }) {
                 {files.length > 0 && (
                   <section>
                     <SectionTitle>Assigned deliverables</SectionTitle>
-                    {files.map((f) => (
-                      <RouteRow
-                        key={f.id}
-                        href={orderUrl(f.order_id)}
-                        title={f.file_name}
-                        detail={"Order " + f.order_id}
-                      />
-                    ))}
-                    <p className="text-sm text-muted">Contact support for file delivery.</p>
+                    {files.map((f) =>
+                      f.catalog_file_id ? (
+                        <CatalogFileDownload key={f.id} id={f.catalog_file_id} name={f.file_name} />
+                      ) : (
+                        <RouteRow
+                          key={f.id}
+                          href={orderUrl(f.order_id)}
+                          title={f.file_name}
+                          detail={"Order " + f.order_id}
+                        />
+                      ),
+                    )}
+                    {files.some((file) => !file.catalog_file_id) && (
+                      <p className="text-sm text-muted">
+                        Contact support for help with legacy file delivery.
+                      </p>
+                    )}
                   </section>
                 )}
               </>

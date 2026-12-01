@@ -12,6 +12,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Added Supabase-backed Cashfree checkout with server-quoted pricing, order recovery, signed webhooks, payment reconciliation, fulfillment, digital entitlements, and private PDF receipts.
+- Added topic filters and article layouts for Project Guides, Documentation, and Help Center, with topic editing for guides and documentation.
+
+### Changed
+
+- Refreshed the shared storefront navigation, catalog, product details, and About page.
+- Updated cart, checkout return, and the customer workspace to reflect verified payment and delivery status.
+- Replaced development-server payment routes with the `commerce` Edge Function. Hosted sandbox verification is pending.
+
 ## [0.5.0-dev.3] - 2026-11-29
 
 Feature-branch checkpoint `checkpoint/v0.5.0-dev.3`.

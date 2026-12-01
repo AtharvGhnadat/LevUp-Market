@@ -9,117 +9,6 @@ import { isSupabasePublicKey } from "./src/lib/supabase-public-key";
 
 // Vite config — https://vitejs.dev/config/
 
-/** Development API endpoints for Cashfree PG sandbox operations */
-function cashfreeApiPlugin(): Plugin {
-  return {
-    name: "cashfree-api-plugin",
-    configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        const url = req.url?.split("?")[0];
-
-        // Public payment status endpoint (S1)
-        if (url === "/api/payments/cashfree/status" && req.method === "GET") {
-          const { isCashfreePaymentsEnabled } = await import("./src/server/cashfree");
-          res.setHeader("Content-Type", "application/json");
-          res.statusCode = 200;
-          res.end(
-            JSON.stringify({
-              enabled: isCashfreePaymentsEnabled(),
-              environment: process.env.CASHFREE_ENV || "sandbox",
-              rotationStatus: "PENDING_NOT_CONFIRMED",
-            }),
-          );
-          return;
-        }
-
-        if (url === "/api/payments/cashfree/create-order" && req.method === "POST") {
-          const { isCashfreePaymentsEnabled } = await import("./src/server/cashfree");
-          if (!isCashfreePaymentsEnabled()) {
-            res.setHeader("Content-Type", "application/json");
-            res.statusCode = 503;
-            res.end(
-              JSON.stringify({
-                error: "Payment processing is currently disabled.",
-                code: "PAYMENTS_DISABLED",
-              }),
-            );
-            return;
-          }
-
-          let body = "";
-          req.on("data", (chunk) => {
-            body += chunk.toString("utf8");
-          });
-          req.on("end", async () => {
-            try {
-              const params = JSON.parse(body || "{}");
-              const { createCashfreeOrder } = await import("./src/server/cashfree");
-              const order = await createCashfreeOrder(params);
-              res.setHeader("Content-Type", "application/json");
-              res.statusCode = 200;
-              res.end(JSON.stringify(order));
-            } catch (err) {
-              res.setHeader("Content-Type", "application/json");
-              res.statusCode = 400;
-              res.end(
-                JSON.stringify({
-                  error: "Payment order creation failed.",
-                  code: "CREATE_ORDER_FAILED",
-                }),
-              );
-            }
-          });
-          return;
-        }
-
-        if (url === "/api/payments/cashfree/verify-order" && req.method === "GET") {
-          const { isCashfreePaymentsEnabled } = await import("./src/server/cashfree");
-          if (!isCashfreePaymentsEnabled()) {
-            res.setHeader("Content-Type", "application/json");
-            res.statusCode = 503;
-            res.end(
-              JSON.stringify({
-                error: "Payment processing is currently disabled.",
-                code: "PAYMENTS_DISABLED",
-              }),
-            );
-            return;
-          }
-
-          const query = new URL(req.url || "", "http://" + (req.headers.host || "localhost"))
-            .searchParams;
-          const orderId = query.get("order_id");
-          if (!orderId) {
-            res.setHeader("Content-Type", "application/json");
-            res.statusCode = 400;
-            res.end(JSON.stringify({ error: "Missing order_id parameter", code: "INVALID_PARAM" }));
-            return;
-          }
-          try {
-            const { verifyCashfreeOrder } = await import("./src/server/cashfree");
-            const result = await verifyCashfreeOrder(orderId);
-            res.setHeader("Content-Type", "application/json");
-            res.statusCode = 200;
-            res.end(JSON.stringify(result));
-          } catch (err) {
-            res.setHeader("Content-Type", "application/json");
-            res.statusCode = 500;
-            res.end(
-              JSON.stringify({
-                error: "Payment verification failed.",
-                code: "VERIFY_ORDER_FAILED",
-              }),
-            );
-          }
-          return;
-        }
-
-        next();
-      });
-    },
-  };
-}
-
 export default defineConfig(({ command, mode }) => {
   const publicAuthEnv = loadEnv(mode, process.cwd(), "VITE_SUPABASE_");
   for (const envKey of ["VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_ANON_KEY"]) {
@@ -155,7 +44,6 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      cashfreeApiPlugin(),
       figmaSiteConfiguration(siteConfiguration, publicHomeUrl),
       figmaErrorOverlayReplay(),
       figmaReactRefreshBoundaryFallback(),

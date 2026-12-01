@@ -245,11 +245,10 @@ test("signed-out account redirects and sign in preserves the selected cart", asy
   await page.getByRole("main").getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByRole("banner").getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
-  await expect(page.getByRole("main").getByText("Ultimate", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByText("₹7,999", { exact: true }).first()).toBeVisible();
-  await expect(
-    page.getByRole("main").getByRole("link", { name: "ESP32 Smart Irrigation Controller" }),
-  ).toBeVisible();
+  const item = page.getByRole("list", { name: "Cart items" }).getByRole("listitem");
+  await expect(item).toContainText("Ultimate");
+  await expect(item).toContainText("₹7,999");
+  await expect(item.getByRole("link", { name: "ESP32 Smart Irrigation Controller" })).toBeVisible();
 });
 
 test("authentication pages and header reflow from 320px through desktop", async ({ page }) => {

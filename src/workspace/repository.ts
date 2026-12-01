@@ -123,7 +123,7 @@ export async function loadEntitlements(owner: string): Promise<Entitlement[]> {
   return data(
     await getSupabaseClient()
       .from("deliverable_entitlements")
-      .select("id,order_id,file_name")
+      .select("id,order_id,file_name,catalog_file_id")
       .eq("user_id", owner)
       .eq("is_active", true),
   );

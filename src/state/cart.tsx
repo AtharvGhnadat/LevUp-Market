@@ -11,13 +11,13 @@ import type { ReactNode } from "react";
 import { isPreviewProjectSlug } from "@/catalog/catalog-state";
 
 /**
- * Client-side cart foundation. Stores configuration snapshots in this browser only.
- * The PRD's server-validated cart, pricing and checkout replace this when the
- * commerce backend is connected — nothing here creates an order or takes payment.
+ * Browser-local selections. Checkout fetches current prices and availability from Supabase.
  */
 export type CartDeliveryMethod = "digital" | "physical_kit" | "hybrid";
 
 export type CartConfiguration = {
+  projectId?: string;
+  imageUrl?: string;
   packageId?: string;
   packageName?: string;
   deliveryMethod?: CartDeliveryMethod;

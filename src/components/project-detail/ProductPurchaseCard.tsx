@@ -101,6 +101,8 @@ export function ProductPurchaseCard({
 
     setLocalIsAdding(true);
     add(project.slug, project.title, {
+      projectId: project.id,
+      imageUrl: project.primaryImageUrl,
       packageId: selectedPackage.id,
       packageName: selectedPackage.name,
       deliveryMethod: activeDeliveryCode,

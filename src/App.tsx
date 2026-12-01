@@ -194,6 +194,9 @@ export default function App() {
           {!authPage &&
             !resources &&
             path !== "/about" &&
+            path !== "/cart" &&
+            path !== "/checkout" &&
+            path !== "/checkout/return" &&
             path !== "/projects" &&
             !path.startsWith("/projects/") &&
             path !== "/custom-project" && <CustomProjectBanner />}

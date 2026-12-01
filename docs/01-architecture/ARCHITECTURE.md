@@ -83,19 +83,9 @@ The current account routes use browser SDK storage and PKCE callbacks. The serve
 
 ## Data Flow: Purchase
 
-```
-Customer selects package → Add to Cart (client-side preview)
-  → Checkout (Next.js page)
-    → POST /api/orders/create (server: validate, create Supabase order record)
-      → POST to Cashfree API (server: create payment order)
-        → Redirect to Cashfree hosted checkout
-          → Cashfree webhook → POST /api/webhooks/cashfree (server: verify signature)
-            → Update order status in Supabase
-              → Trigger delivery workflow
-```
+The Vite storefront requests a Supabase quote and requires a signed-in buyer before starting an order. The `commerce` Edge Function creates the Cashfree hosted checkout session after Supabase validates and records the quote. The storefront returns to `/checkout/return` and checks the order through the function.
 
-> [!CAUTION]
-> A successful browser redirect from Cashfree does NOT confirm payment. Only a verified webhook with a valid signature confirms a successful payment.
+The signed webhook, server status check, and scheduled reconciliation use verified Cashfree payment data to settle the order. Supabase records payments, fulfillment, entitlements, and receipt metadata. The existing Firebase worker can deliver order notifications. [Cashfree integration](../06-payments/CASHFREE_INTEGRATION.md)
 
 ---
 
