@@ -1,11 +1,6 @@
-import { BookOpen, ChevronDown, Compass, FolderKanban, Info, Wrench, X } from "lucide-react";
+import { BookOpen, Compass, FolderKanban, Info, Wrench, X } from "lucide-react";
 import type { MouseEvent, Ref } from "react";
-import {
-  allProjectsLink,
-  currentProjectLink,
-  primaryNav,
-  projectCategoryLinks,
-} from "@/data/navigation";
+import { primaryNav, primaryNavCurrent } from "@/data/navigation";
 import { to } from "@/lib/routes";
 import { resourceNavCurrent } from "@/resources/navigation";
 import { ResourceLink } from "./ResourceLink";
@@ -18,13 +13,12 @@ type Props = {
 };
 
 const primaryIcons: Record<string, typeof Wrench> = {
+  "/projects": FolderKanban,
   "/custom-project": Wrench,
   "/#how-it-works": Compass,
 };
 
 export function MobileMenu({ ref, currentPath, currentHref, onClose }: Props) {
-  const selectedHref = currentProjectLink(currentPath, window.location.search);
-
   function onClick(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) {
       event.currentTarget.close();
@@ -71,45 +65,13 @@ export function MobileMenu({ ref, currentPath, currentHref, onClose }: Props) {
       <nav aria-label="Mobile" className="p-3">
         <h3 className="nav-group-title pt-1">Explore</h3>
         <ul className="space-y-0.5">
-          <li className="mb-1 border-b border-line pb-1.5">
-            <details className="group">
-              <summary className="nav-panel-link cursor-pointer list-none justify-between gap-3 [&::-webkit-details-marker]:hidden">
-                <span className="inline-flex items-center gap-3">
-                  <FolderKanban
-                    aria-hidden="true"
-                    className="size-[18px] shrink-0 text-muted"
-                    strokeWidth={1.75}
-                  />
-                  <span>Projects</span>
-                </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180"
-                  strokeWidth={1.75}
-                />
-              </summary>
-              <ul className="mt-1 space-y-0.5 border-s border-line pb-1 ms-4 ps-2.5">
-                {[allProjectsLink, ...projectCategoryLinks].map(({ href, label }) => (
-                  <li key={href}>
-                    <a
-                      href={to(href)}
-                      aria-current={selectedHref === href ? "page" : undefined}
-                      className="nav-panel-link"
-                    >
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </li>
           {primaryNav.map(({ label, href }) => {
             const Icon = primaryIcons[href] ?? Compass;
             return (
               <li key={href}>
                 <a
                   href={to(href)}
-                  aria-current={currentHref === href ? "page" : undefined}
+                  aria-current={primaryNavCurrent(href, currentHref)}
                   className="nav-panel-link gap-3"
                 >
                   <Icon

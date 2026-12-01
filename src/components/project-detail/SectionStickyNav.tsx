@@ -1,16 +1,30 @@
+import { ShoppingCart } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { formatExactPrice } from "@/lib/format";
 
 export type SectionTab = {
   id: string;
   label: string;
 };
 
-type SectionStickyNavProps = {
-  tabs: SectionTab[];
+export type StickyQuickAction = {
+  visible: boolean;
+  editionName?: string;
+  totalPaise: number;
+  canPurchase: boolean;
+  isAdding: boolean;
+  isAlreadyInCart: boolean;
+  onAddToCart: () => void;
 };
 
-export function SectionStickyNav({ tabs }: SectionStickyNavProps) {
+type SectionStickyNavProps = {
+  tabs: SectionTab[];
+  quickAction?: StickyQuickAction;
+};
+
+export function SectionStickyNav({ tabs, quickAction }: SectionStickyNavProps) {
   const navRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
@@ -30,6 +44,17 @@ export function SectionStickyNav({ tabs }: SectionStickyNavProps) {
     }
     return tabs[0]?.id ?? "";
   });
+
+  const tabsRef = useRef(tabs);
+  const didInitialHashScrollRef = useRef(false);
+  useEffect(() => {
+    tabsRef.current = tabs;
+  }, [tabs]);
+
+  const activeIdRef = useRef(activeId);
+  useEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
 
   const [indicator, setIndicator] = useState<{ left: number; width: number }>({
     left: 0,
@@ -113,27 +138,46 @@ export function SectionStickyNav({ tabs }: SectionStickyNavProps) {
         16;
       const readingLine = stickyBottom + Math.min(200, Math.round(window.innerHeight * 0.25));
 
+      const positions = tabs
+        .map((tab) => {
+          const el = document.getElementById(tab.id);
+          if (!el) return null;
+          const rect = el.getBoundingClientRect();
+          if (rect.height === 0 && rect.top === 0) return null;
+          return { id: tab.id, top: rect.top };
+        })
+        .filter((item): item is { id: string; top: number } => item !== null);
+
+      if (positions.length === 0) return;
+
       const atPageBottom =
+        window.scrollY > 40 &&
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+
       if (atPageBottom) {
-        const last = tabs[tabs.length - 1];
+        const lastTop = positions[positions.length - 1].top;
+        const bottomBand = positions.filter((item) => Math.abs(item.top - lastTop) <= 24);
+        if (bottomBand.some((item) => item.id === activeIdRef.current)) return;
+        const last = bottomBand[bottomBand.length - 1];
         if (last) setActiveId(last.id);
         return;
       }
 
-      let candidateId = tabs[0]?.id ?? "";
-      for (const tab of tabs) {
-        const el = document.getElementById(tab.id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.height === 0 && rect.top === 0) continue;
-        if (rect.top <= readingLine) {
-          candidateId = tab.id;
+      let matchedTop = positions[0].top;
+      for (const item of positions) {
+        if (item.top <= readingLine) {
+          matchedTop = item.top;
         }
       }
 
-      if (candidateId) {
-        setActiveId(candidateId);
+      const activeBand = positions.filter((item) => Math.abs(item.top - matchedTop) <= 24);
+      if (activeBand.some((item) => item.id === activeIdRef.current)) {
+        return;
+      }
+
+      const next = activeBand[0];
+      if (next) {
+        setActiveId(next.id);
       }
     };
 
@@ -164,7 +208,7 @@ export function SectionStickyNav({ tabs }: SectionStickyNavProps) {
   useEffect(() => {
     const syncFromHash = (animate: boolean) => {
       const hash = window.location.hash.replace(/^#/, "");
-      if (!hash || !tabs.some((tab) => tab.id === hash)) return;
+      if (!hash || !tabsRef.current.some((tab) => tab.id === hash)) return;
       const target = document.getElementById(hash);
       if (!target) return;
 
@@ -182,18 +226,25 @@ export function SectionStickyNav({ tabs }: SectionStickyNavProps) {
       target.scrollIntoView?.({ behavior: reduced ? "auto" : "smooth", block: "start" });
     };
 
-    if (window.location.hash) {
-      window.requestAnimationFrame(() => syncFromHash(false));
+    let initialFrame = 0;
+    if (!didInitialHashScrollRef.current && window.location.hash) {
+      initialFrame = window.requestAnimationFrame(() => {
+        didInitialHashScrollRef.current = true;
+        syncFromHash(false);
+      });
+    } else {
+      didInitialHashScrollRef.current = true;
     }
 
     const onHashOrPop = () => syncFromHash(true);
     window.addEventListener("hashchange", onHashOrPop);
     window.addEventListener("popstate", onHashOrPop);
     return () => {
+      if (initialFrame) window.cancelAnimationFrame(initialFrame);
       window.removeEventListener("hashchange", onHashOrPop);
       window.removeEventListener("popstate", onHashOrPop);
     };
-  }, [tabs]);
+  }, []);
 
   function navigateToSection(id: string, event: React.MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -237,51 +288,83 @@ export function SectionStickyNav({ tabs }: SectionStickyNavProps) {
       ref={navRef}
       aria-label="Project sections"
       data-testid="section-sticky-nav"
-      className="sticky top-[var(--detail-header-height,4rem)] z-20 -mx-4 border-b border-line bg-mineral/95 px-4 backdrop-blur-md sm:mx-0 sm:px-0"
+      className="sticky top-[var(--detail-header-height,4rem)] z-30 -mx-4 border-b border-line bg-mineral px-4 shadow-[0_2px_10px_rgb(32_55_53/0.04)] [overflow-anchor:none] sm:mx-0 sm:px-0"
     >
-      <div
-        ref={scrollerRef}
-        className="scrollbar-none relative flex items-center justify-start gap-1 overflow-x-auto pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:gap-3.5 sm:pr-0 sm:[mask-image:none] lg:gap-4"
-      >
-        {tabs.map((tab, index) => {
-          const isActive = safeActiveId === tab.id;
-          return (
-            <a
-              key={tab.id}
-              ref={(el) => {
-                tabRefs.current[tab.id] = el;
-              }}
-              href={`#${tab.id}`}
-              aria-current={isActive ? "location" : undefined}
-              onClick={(event) => navigateToSection(tab.id, event)}
-              onKeyDown={(event) => handleKeyDown(index, event)}
-              className={cn(
-                "relative flex min-h-[44px] shrink-0 items-center px-1.5 font-sans text-xs whitespace-nowrap transition-colors duration-180 active:translate-y-px sm:px-2 lg:text-[0.8125rem] motion-reduce:transition-none",
-                "focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-volt-action",
-                isActive ? "font-semibold text-alloy" : "font-medium text-muted hover:text-alloy",
-              )}
-            >
-              {tab.label}
-              {indicator.width === 0 && isActive && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-volt"
-                />
-              )}
-            </a>
-          );
-        })}
+      <div className="flex items-center justify-between gap-4">
+        <div
+          ref={scrollerRef}
+          className="scrollbar-none relative flex min-w-0 flex-1 items-center justify-start gap-2 overflow-x-auto pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:gap-5 sm:pr-0 sm:[mask-image:none] lg:gap-6"
+        >
+          {tabs.map((tab, index) => {
+            const isActive = safeActiveId === tab.id;
+            return (
+              <a
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
+                href={`#${tab.id}`}
+                aria-current={isActive ? "location" : undefined}
+                onClick={(event) => navigateToSection(tab.id, event)}
+                onKeyDown={(event) => handleKeyDown(index, event)}
+                className={cn(
+                  "relative flex min-h-[48px] shrink-0 items-center px-1.5 font-sans text-xs whitespace-nowrap transition-colors duration-180 active:translate-y-px sm:px-2 lg:text-sm motion-reduce:transition-none",
+                  "focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-volt-action",
+                  isActive ? "font-semibold text-alloy" : "font-medium text-muted hover:text-alloy",
+                )}
+              >
+                {tab.label}
+                {indicator.width === 0 && isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-volt-action"
+                  />
+                )}
+              </a>
+            );
+          })}
 
-        {indicator.width > 0 && (
-          <span
-            aria-hidden="true"
-            data-testid="section-nav-indicator"
-            style={{
-              width: `${indicator.width}px`,
-              transform: `translateX(${indicator.left}px)`,
-            }}
-            className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-volt transition-[transform,width] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          />
+          {indicator.width > 0 && (
+            <span
+              aria-hidden="true"
+              data-testid="section-nav-indicator"
+              style={{
+                width: `${indicator.width}px`,
+                transform: `translateX(${indicator.left}px)`,
+              }}
+              className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] rounded-full bg-volt-action transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            />
+          )}
+        </div>
+
+        {quickAction?.visible && quickAction.canPurchase && (
+          <div
+            data-testid="sticky-quick-purchase"
+            className="hidden shrink-0 items-center gap-3 py-1 transition-opacity duration-200 lg:flex motion-reduce:transition-none"
+          >
+            <div className="text-right leading-tight">
+              <p className="font-sans text-xs font-medium text-muted">
+                {quickAction.editionName ?? "Pro"} Edition
+              </p>
+              <p className="font-display text-sm font-semibold text-alloy tabular-nums">
+                {formatExactPrice(quickAction.totalPaise)}
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={quickAction.isAdding}
+              onClick={quickAction.onAddToCart}
+              className="btn-shine h-9 px-3.5 text-xs"
+            >
+              <ShoppingCart aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {quickAction.isAdding
+                ? "Adding…"
+                : quickAction.isAlreadyInCart
+                  ? "Update Cart"
+                  : "Add to Cart"}
+            </Button>
+          </div>
         )}
       </div>
     </nav>

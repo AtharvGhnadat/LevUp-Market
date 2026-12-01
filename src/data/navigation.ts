@@ -13,16 +13,15 @@ export const projectCategoryLinks = categories.map(({ slug, name }) => ({
 export const howItWorksHref = "/#how-it-works";
 
 export const primaryNav: NavLink[] = [
+  { label: "Projects", href: allProjectsLink.href },
   { label: "Custom development", href: "/custom-project" },
   { label: "How it works", href: howItWorksHref },
 ];
 
-export function currentProjectLink(path: string, search: string): string | undefined {
-  if (path !== allProjectsLink.href) return;
-  const category = new URLSearchParams(search).get("category");
-  return category
-    ? projectCategoryLinks.find(({ slug }) => slug === category)?.href
-    : allProjectsLink.href;
+export function primaryNavCurrent(href: string, currentHref: string) {
+  if (href === currentHref) return "page";
+  if (href === allProjectsLink.href && currentHref.startsWith(href + "/")) return "location";
+  return undefined;
 }
 
 export const footerGroups: Array<{ title: string; links: NavLink[] }> = [

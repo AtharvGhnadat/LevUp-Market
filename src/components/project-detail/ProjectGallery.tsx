@@ -188,7 +188,7 @@ export function ProjectGallery({
 
   return (
     <div
-      className="flex min-w-0 flex-col gap-3 md:flex-row md:items-start lg:max-w-[34.5rem]"
+      className="flex min-w-0 flex-col gap-3 md:flex-row md:items-start"
       onKeyDown={handleStageKeyDown}
     >
       {/* Single responsive thumbnail rail: vertical left column on md+, horizontal row below on mobile */}
@@ -196,7 +196,7 @@ export function ProjectGallery({
         <div
           role="group"
           aria-label="Project gallery thumbnails"
-          className="scrollbar-none order-2 flex flex-row gap-2 overflow-x-auto pb-0.5 md:order-1 md:max-h-[24rem] md:w-16 md:shrink-0 md:flex-col md:overflow-y-auto md:pb-0 lg:w-[4.25rem]"
+          className="scrollbar-none order-2 flex flex-row gap-2 overflow-x-auto pb-0.5 md:order-1 md:h-[22.75rem] md:w-[5.125rem] md:shrink-0 md:flex-col md:justify-start md:gap-2.5 md:overflow-y-auto md:pb-0 lg:h-[22rem] xl:h-[22.5rem]"
         >
           {effectiveMedia.map((item, index) => {
             const thumb = !failedIds.has(item.id) ? resolvedMediaSrc(item, 240) : null;
@@ -210,10 +210,10 @@ export function ProjectGallery({
                 aria-label={`View image ${index + 1}: ${item.caption || item.altText}`}
                 aria-pressed={isSelected}
                 className={cn(
-                  "aspect-[4/3] w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-mineral/30 transition-[border-color,opacity,transform] duration-150 active:scale-[0.97] md:w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none",
+                  "aspect-square w-16 shrink-0 overflow-hidden rounded-xl border bg-[#F5F6F1] p-1 transition-[border-color,box-shadow,opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] md:w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none",
                   isSelected
-                    ? "border-volt opacity-100 shadow-xs"
-                    : "border-line opacity-75 hover:border-alloy/45 hover:opacity-100",
+                    ? "border-volt-action opacity-100 shadow-xs ring-2 ring-volt/20"
+                    : "border-line opacity-80 hover:border-alloy/45 hover:opacity-100",
                 )}
               >
                 {thumb ? (
@@ -221,14 +221,14 @@ export function ProjectGallery({
                     src={thumb.src}
                     alt=""
                     width={120}
-                    height={90}
+                    height={100}
                     loading="lazy"
                     decoding="async"
                     onError={() => markFailed(item.id)}
-                    className="h-full w-full object-contain"
+                    className="h-full w-full rounded-lg object-contain"
                   />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center rounded-xs bg-mineral text-muted">
+                  <span className="flex h-full w-full items-center justify-center rounded-lg bg-mineral text-muted">
                     <Cpu aria-hidden="true" className="h-4 w-4" />
                   </span>
                 )}
@@ -238,7 +238,7 @@ export function ProjectGallery({
         </div>
       )}
 
-      {/* Prominent Main Stage with intrinsic 4:3 framing and object-contain */}
+      {/* Prominent Main Stage sized to match natural hardware photo aspect & hero card balance */}
       <div className="order-1 min-w-0 flex-1 md:order-2">
         <div
           tabIndex={hasMultiple ? 0 : undefined}
@@ -246,7 +246,7 @@ export function ProjectGallery({
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           data-testid="gallery-main-stage"
-          className="group relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-line bg-mineral/25 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action"
+          className="gallery-stage-sheen surface-card-specular group relative aspect-[6/5] w-full overflow-hidden rounded-2xl border border-line bg-[#F5F6F1] md:aspect-auto md:h-[22.75rem] lg:h-[22rem] xl:h-[22.5rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action"
         >
           {activeSource && activeItem ? (
             <>
@@ -268,7 +268,7 @@ export function ProjectGallery({
                 onError={() => markFailed(activeItem.id)}
                 onClick={openViewer}
                 className={cn(
-                  "h-full w-full cursor-zoom-in object-contain transition-opacity duration-180 ease-out motion-reduce:transition-none",
+                  "h-full w-full cursor-zoom-in object-contain transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
                   isLoaded ? "opacity-100" : "opacity-0",
                 )}
               />
@@ -298,7 +298,7 @@ export function ProjectGallery({
                 type="button"
                 onClick={() => stepImage(-1)}
                 aria-label="Previous project image"
-                className="absolute top-1/2 left-2.5 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line/80 bg-white/95 text-alloy shadow-card transition-[background-color,transform] duration-150 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none"
+                className="absolute top-1/2 left-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line/90 bg-white/95 text-alloy shadow-card backdrop-blur-xs transition-[background-color,box-shadow,transform] duration-180 hover:bg-white hover:shadow-card-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none sm:h-11 sm:w-11"
               >
                 <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -306,14 +306,14 @@ export function ProjectGallery({
                 type="button"
                 onClick={() => stepImage(1)}
                 aria-label="Next project image"
-                className="absolute top-1/2 right-2.5 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line/80 bg-white/95 text-alloy shadow-card transition-[background-color,transform] duration-150 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none"
+                className="absolute top-1/2 right-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line/90 bg-white/95 text-alloy shadow-card backdrop-blur-xs transition-[background-color,box-shadow,transform] duration-180 hover:bg-white hover:shadow-card-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none sm:h-11 sm:w-11"
               >
                 <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
               </button>
 
               <span
                 aria-live="polite"
-                className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-alloy/85 px-2.5 py-1 font-mono text-[0.6875rem] font-medium text-white backdrop-blur-xs"
+                className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-white/10 bg-alloy/85 px-2.5 py-1 font-mono text-[0.6875rem] font-medium text-white backdrop-blur-xs"
               >
                 {boundedIndex + 1} / {effectiveMedia.length}
               </span>
@@ -325,7 +325,7 @@ export function ProjectGallery({
               type="button"
               onClick={openViewer}
               aria-label={`Inspect ${activeItem.caption || title} fullscreen`}
-              className="absolute right-3 bottom-3 inline-flex h-11 w-11 items-center justify-center rounded-lg bg-alloy/90 text-white shadow-card transition-[background-color,transform] duration-150 hover:bg-alloy active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none"
+              className="absolute right-3 bottom-3 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-alloy/90 text-white shadow-card backdrop-blur-xs transition-[background-color,transform] duration-180 hover:bg-alloy active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-reduce:transition-none sm:h-11 sm:w-11"
             >
               <Maximize2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
             </button>

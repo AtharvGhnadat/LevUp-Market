@@ -81,7 +81,7 @@ export function MobilePurchaseBar({
             {formatExactPrice(totalPaise)}
           </p>
         </div>
-        <Button variant="primary" size="sm" onClick={onAddToCart} className="shrink-0">
+        <Button variant="primary" size="sm" onClick={onAddToCart} className="btn-shine shrink-0">
           <ShoppingCart aria-hidden="true" className="h-3.5 w-3.5" />
           Add to Cart
         </Button>

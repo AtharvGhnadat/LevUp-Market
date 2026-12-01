@@ -193,6 +193,7 @@ export default function App() {
           </main>
           {!authPage &&
             !resources &&
+            path !== "/about" &&
             path !== "/projects" &&
             !path.startsWith("/projects/") &&
             path !== "/custom-project" && <CustomProjectBanner />}

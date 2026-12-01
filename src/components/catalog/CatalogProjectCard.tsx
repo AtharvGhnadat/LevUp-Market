@@ -116,7 +116,7 @@ export function CatalogProjectCard({
           }
         />
       </a>
-      <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
+      <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-(--catalog-card-padding,1rem)">
         <p
           className="catalog-card__category min-h-[1lh] truncate text-xs font-medium text-muted"
           title={project.categoryLabel}
@@ -143,7 +143,7 @@ export function CatalogProjectCard({
         </p>
         <ul
           aria-label="Technologies"
-          className="catalog-card__technologies mt-3 flex min-h-6 min-w-0 gap-1.5"
+          className="catalog-card__technologies mt-(--catalog-card-detail-gap,0.75rem) flex min-h-6 min-w-0 gap-1.5"
         >
           {project.technologies.slice(0, 3).map((technology, index) => (
             <li
@@ -155,8 +155,8 @@ export function CatalogProjectCard({
             </li>
           ))}
         </ul>
-        <div className="mt-auto pt-3">
-          <div className="catalog-card__purchase flex items-end justify-between gap-2 border-t border-line pt-3">
+        <div className="mt-auto pt-(--catalog-card-detail-gap,0.75rem)">
+          <div className="catalog-card__purchase flex items-end justify-between gap-2 border-t border-line pt-(--catalog-card-detail-gap,0.75rem)">
             <div className="min-w-0">
               <p className="catalog-card__delivery text-xs text-muted">
                 {catalogDeliveryLabels[project.deliveryType]}

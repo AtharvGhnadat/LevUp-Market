@@ -34,13 +34,13 @@ export function ProjectsPage() {
   const [page, setPage] = useState(initial.page);
   const [view, setView] = useState(initial.view);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const [initialPosition] = useState(readCatalogPosition);
   const pendingPosition = useRef(initialPosition);
   const { state, retry } = useCatalogQuery(loadPublishedCatalog);
   const projects = state.status === "ready" ? state.data : null;
-  const preview = projects?.[0]?.preview;
   const available = Boolean(projects?.length);
   const showFilterRail = available || state.status === "loading";
   const options = useMemo(() => catalogOptions(projects ?? [], filters), [projects, filters]);
@@ -158,20 +158,15 @@ export function ProjectsPage() {
     <div className="bg-mineral text-alloy">
       <div ref={shellRef} className="catalog-shell">
         <div className="catalog-browse">
-          <header className="shrink-0 py-5 sm:py-6">
-            <div className="catalog-intro relative ps-4 sm:ps-5">
-              <h1 className="font-display text-3xl leading-tight font-extrabold tracking-tight sm:text-[2.125rem]">
+          <header className="catalog-heading shrink-0">
+            <div className="catalog-intro relative">
+              <h1 className="max-w-xl font-display leading-tight font-extrabold tracking-tight">
                 Engineering projects
               </h1>
-              <p className="mt-1.5 max-w-xl text-[0.9375rem] leading-relaxed text-muted">
-                {preview
-                  ? "Local catalog preview. Browse sample projects and place test orders."
-                  : "Browse documented builds and compare the technologies, delivery options and prices that fit your project."}
-              </p>
             </div>
           </header>
 
-          <section aria-label="Project catalog" className="catalog-section pb-6 sm:pb-8">
+          <section aria-label="Project catalog" className="catalog-section">
             <div
               className={
                 showFilterRail ? "catalog-layout catalog-layout--panels" : "catalog-layout"
@@ -290,6 +285,7 @@ export function ProjectsPage() {
                               : undefined
                           }
                           aria-controls="catalog-filter-drawer"
+                          ref={filterButtonRef}
                           onClick={() => setDrawerOpen(true)}
                           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-alloy/25 bg-white px-2.5 text-sm font-semibold hover:border-alloy/50 motion-safe:transition-colors lg:hidden"
                         >
@@ -442,7 +438,10 @@ export function ProjectsPage() {
         resultsCount={matches.length}
         onChange={updateFilters}
         onClear={resetFilters}
-        onClose={() => setDrawerOpen(false)}
+        onClose={() => {
+          setDrawerOpen(false);
+          filterButtonRef.current?.focus({ preventScroll: true });
+        }}
       />
     </div>
   );

@@ -1,7 +1,59 @@
 import { expect, test } from "@playwright/test";
-import { mockCatalog } from "./catalog-fixture";
+import { mockCatalog, richDetailProjects } from "./catalog-fixture";
 
 const RESPONSIVE_WIDTHS = [320, 375, 390, 768, 1024, 1280, 1440, 1920] as const;
+
+test.describe("Related projects on touch screens", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
+
+  test("scrolls with arrows, keyboard, and touch without overflowing the page", async ({
+    page,
+  }) => {
+    await mockCatalog(page);
+    await page.goto("/projects/esp32-smart-irrigation-controller");
+    const related = page.getByRole("region", { name: "Related projects" });
+    const track = related.getByRole("list", { name: "Related project carousel" });
+    const previous = related.getByRole("button", { name: "Previous related project" });
+    const next = related.getByRole("button", { name: "Next related project" });
+    await expect(previous).toBeDisabled();
+    await expect(next).toBeEnabled();
+    await expect(track.getByRole("link").first()).toHaveAttribute("href", /^\/projects\//);
+    const firstCardBox = await track.getByRole("link").first().boundingBox();
+    expect(firstCardBox).not.toBeNull();
+    expect(firstCardBox!.width).toBeGreaterThanOrEqual(240);
+    expect(firstCardBox!.height).toBeLessThanOrEqual(180);
+    await next.tap();
+    await expect(previous).toBeEnabled();
+    await track.focus();
+    await page.keyboard.press("End");
+    await expect(next).toBeDisabled();
+    await page.keyboard.press("Home");
+    await expect(previous).toBeDisabled();
+
+    await track.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = (await track.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    const touch = async (type: "touchStart" | "touchMove" | "touchEnd", point?: number) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: point === undefined ? [] : [{ x: point, y: y + height / 2 }],
+      });
+    await touch("touchStart", x + width * 0.85);
+    for (const fraction of [0.7, 0.55, 0.4, 0.25, 0.1]) {
+      await touch("touchMove", x + width * fraction);
+    }
+    await touch("touchEnd");
+    await expect(previous).toBeEnabled();
+    await session.detach();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375,
+    );
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(previous).toBeDisabled();
+    await expect(next).toBeDisabled();
+  });
+});
 
 test.describe("Product Details Page", () => {
   test("renders desktop vertical gallery rail, hover/arrow/zoom gallery, progressive specs, and DB-backed package pricing", async ({
@@ -61,16 +113,80 @@ test.describe("Product Details Page", () => {
 
     // Edition selection + separate Delivery method + live price
     const price = page.getByTestId("selected-package-price");
+    const purchasePanel = page.getByTestId("purchase-panel");
+    const assurance = page.getByTestId("buyer-assurance");
     await expect(price).toHaveText("₹4,499");
+    await expect(
+      page.getByTestId("hero-gallery-column").getByTestId("buyer-assurance"),
+    ).toBeVisible();
+    await expect(assurance.getByText("30-day implementation guidance")).toBeVisible();
+    await expect(
+      assurance.getByText(/Elite Edition includes 2 engineering revisions within a 21-day/),
+    ).toBeVisible();
+    await expect(assurance.getByText("Digital: Instant access")).toBeVisible();
+    await expect(assurance.getByText("Hardware kit: 3–5 business days")).toBeVisible();
+    await expect(purchasePanel.getByRole("button", { name: "Add to Cart" })).toBeInViewport();
+    const heroBounds = await page.evaluate(() => {
+      const hero = document.querySelector(
+        'section[aria-label="Project media and package configuration"]',
+      );
+      const nav = document.querySelector('[data-testid="section-sticky-nav"]');
+      const cta = document.querySelector('[data-testid="purchase-panel"] button');
+      const gallery = document.querySelector('[data-testid="hero-gallery-column"]');
+      const panel = document.querySelector('[data-testid="purchase-panel"]');
+      if (!hero || !nav || !cta || !gallery || !panel) return null;
+      return {
+        heroBottom: hero.getBoundingClientRect().bottom,
+        navTop: nav.getBoundingClientRect().top,
+        ctaBottom: cta.getBoundingClientRect().bottom,
+        galleryBottom: gallery.getBoundingClientRect().bottom,
+        panelBottom: panel.getBoundingClientRect().bottom,
+      };
+    });
+    expect(heroBounds).not.toBeNull();
+    expect(heroBounds!.heroBottom).toBeLessThanOrEqual(heroBounds!.navTop + 2);
+    expect(heroBounds!.ctaBottom).toBeLessThanOrEqual(600);
+    expect(heroBounds!.panelBottom).toBeLessThanOrEqual(630);
+    expect(Math.abs(heroBounds!.panelBottom - heroBounds!.galleryBottom)).toBeLessThanOrEqual(24);
+    const assuranceAligned = await assurance.locator("li").evaluateAll((cells) => {
+      if (cells.length < 3) return false;
+      const tops = cells.map((cell) => cell.getBoundingClientRect().top);
+      return Math.max(...tops) - Math.min(...tops) < 8;
+    });
+    expect(assuranceAligned).toBe(true);
+    const editionSizes = await purchasePanel
+      .getByRole("radio")
+      .evaluateAll((radios) =>
+        radios.map((radio) => [Math.round(radio.clientWidth), radio.clientHeight]),
+      );
+    expect(
+      editionSizes.every(
+        ([width, height]) =>
+          Math.abs(width - editionSizes[0][0]) <= 1 && height === editionSizes[0][1],
+      ),
+    ).toBe(true);
+
+    const elitePanelBox = (await purchasePanel.boundingBox())!;
+    const eliteAssuranceBox = (await assurance.boundingBox())!;
 
     await page.getByLabel(/Delivery method/i).selectOption("hybrid");
     await expect(price).toHaveText("₹6,899");
 
     await page.getByRole("radio", { name: /Pro/ }).check();
     await expect(price).toHaveText("₹2,499");
+    await expect(assurance.getByText("14-day implementation guidance")).toBeVisible();
+    await expect(assurance.getByText(/3–5 business days/)).toHaveCount(0);
+    const proPanelBox = (await purchasePanel.boundingBox())!;
+    const proAssuranceBox = (await assurance.boundingBox())!;
+    expect(Math.abs(proPanelBox.height - elitePanelBox.height)).toBeLessThanOrEqual(2);
+    expect(Math.abs(proAssuranceBox.height - eliteAssuranceBox.height)).toBeLessThanOrEqual(2);
 
     await page.getByRole("radio", { name: /Ultimate/ }).check();
     await expect(price).toHaveText("₹7,999");
+    const ultimatePanelBox = (await purchasePanel.boundingBox())!;
+    const ultimateAssuranceBox = (await assurance.boundingBox())!;
+    expect(Math.abs(ultimatePanelBox.height - elitePanelBox.height)).toBeLessThanOrEqual(2);
+    expect(Math.abs(ultimateAssuranceBox.height - eliteAssuranceBox.height)).toBeLessThanOrEqual(2);
 
     // Inspecting fullscreen zoom keeps selected package edition & price intact
     await page.getByRole("button", { name: /Inspect .* fullscreen/i }).click();
@@ -96,7 +212,6 @@ test.describe("Product Details Page", () => {
     await expect(page.getByRole("cell", { name: /breadboard\/relay wiring/i })).toBeVisible();
 
     // Add to Cart + View cart + Request customization link
-    const purchasePanel = page.getByTestId("purchase-panel");
     await purchasePanel.getByRole("button", { name: "Add to Cart" }).click();
     await expect(
       page.getByRole("banner").getByRole("link", { name: "Cart, 1 item" }),
@@ -125,21 +240,56 @@ test.describe("Product Details Page", () => {
     await faqBtn.focus();
     await page.keyboard.press("Enter");
     await expect(faqBtn).toHaveAttribute("aria-expanded", "true");
+    const secondFaq = page.getByRole("button", {
+      name: "Do I get the source code with the project?",
+    });
+    await secondFaq.focus();
+    await page.keyboard.press("Space");
+    await expect(secondFaq).toHaveAttribute("aria-expanded", "true");
+    await expect(faqBtn).toHaveAttribute("aria-expanded", "false");
+    const previousPanel = page.locator(`[id="${await faqBtn.getAttribute("aria-controls")}"]`);
+    await expect(previousPanel).toHaveAttribute("inert", "");
+    await expect.poll(() => previousPanel.evaluate((panel) => panel.clientHeight)).toBe(0);
+    await page.keyboard.press("Enter");
+    await expect(secondFaq).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("keeps hero left gallery sticky until package column ends, then transitions purchase dock onto the left rail while scrolling details", async ({
+  test("keeps hero left gallery sticky until package column ends, aligns two-column detail bands, and reveals sticky quick-buy on scroll", async ({
     page,
   }) => {
     await mockCatalog(page);
 
-    // 1. Hero sticky gallery alongside taller Right package + assurance column
+    const project = richDetailProjects[0];
+    await page.route("**/rest/v1/projects?*", async (route) => {
+      if (new URL(route.request().url()).searchParams.get("slug") !== `eq.${project.slug}`) {
+        return route.fallback();
+      }
+      return route.fulfill({
+        json: [
+          {
+            ...project,
+            project_packages: project.project_packages.map((edition) =>
+              edition.name === "Elite"
+                ? {
+                    ...edition,
+                    deliverables: [
+                      ...edition.deliverables,
+                      ...Array.from({ length: 28 }, (_, index) => `Engineering file ${index + 1}`),
+                    ],
+                  }
+                : edition,
+            ),
+          },
+        ],
+      });
+    });
+    // Exercise a package tall enough to scroll alongside the sticky gallery.
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/projects/esp32-smart-irrigation-controller");
     const panel = page.getByTestId("purchase-panel");
-    const dock = page.getByTestId("details-sticky-rail");
     await expect(panel).toBeVisible();
     await expect(page.getByTestId("buyer-assurance")).toBeVisible();
-    await expect(dock).toHaveAttribute("data-dock-mode", "summary");
+    await expect(page.getByTestId("sticky-quick-purchase")).toHaveCount(0);
 
     const initialMetrics = await page.evaluate(() => {
       const panelEl = document.querySelector(
@@ -151,7 +301,13 @@ test.describe("Product Details Page", () => {
       const purchaseCol = document.querySelector(
         '[data-testid="hero-purchase-column"]',
       ) as HTMLElement | null;
-      if (!panelEl || !galleryCol || !purchaseCol) return null;
+      const specs = document.getElementById("specifications");
+      const compare = document.getElementById("compare-editions");
+      const reqs = document.getElementById("requirements");
+      const faq = document.getElementById("faq");
+      if (!panelEl || !galleryCol || !purchaseCol || !specs || !compare || !reqs || !faq) {
+        return null;
+      }
       const panelStyles = getComputedStyle(panelEl);
       const galleryStyles = getComputedStyle(galleryCol);
       return {
@@ -161,6 +317,12 @@ test.describe("Product Details Page", () => {
         galleryPosition: galleryStyles.position,
         galleryHeight: galleryCol.getBoundingClientRect().height,
         purchaseColHeight: purchaseCol.getBoundingClientRect().height,
+        specsRight: specs.getBoundingClientRect().right,
+        compareLeft: compare.getBoundingClientRect().left,
+        specsTop: specs.getBoundingClientRect().top,
+        compareTop: compare.getBoundingClientRect().top,
+        reqsRight: reqs.getBoundingClientRect().right,
+        faqLeft: faq.getBoundingClientRect().left,
       };
     });
     expect(initialMetrics).not.toBeNull();
@@ -170,9 +332,12 @@ test.describe("Product Details Page", () => {
     );
     expect(initialMetrics!.galleryPosition).toBe("sticky");
     expect(initialMetrics!.purchaseColHeight).toBeGreaterThan(initialMetrics!.galleryHeight);
+    expect(initialMetrics!.specsRight).toBeLessThanOrEqual(initialMetrics!.compareLeft);
+    expect(Math.abs(initialMetrics!.specsTop - initialMetrics!.compareTop)).toBeLessThan(8);
+    expect(initialMetrics!.reqsRight).toBeLessThanOrEqual(initialMetrics!.faqLeft);
 
     // Scroll gently through hero -> left gallery sticks cleanly while right package card scrolls
-    await page.evaluate(() => window.scrollTo(0, 140));
+    await page.evaluate(() => window.scrollTo({ top: 140, behavior: "instant" }));
     const midHero = await page.evaluate(() => {
       const header = document.querySelector(".market-header");
       const galleryCol = document.querySelector('[data-testid="hero-gallery-column"]');
@@ -185,47 +350,22 @@ test.describe("Product Details Page", () => {
     expect(midHero).not.toBeNull();
     expect(midHero!.galleryTop).toBeGreaterThanOrEqual(midHero!.headerBottom - 2);
 
-    // 2. Scroll into details (#specifications) -> left rail transitions into interactive purchase dock
+    // 2. Scroll into details (#specifications) -> sticky section nav reveals compact quick-buy action
     await page.locator("#specifications").scrollIntoViewIfNeeded();
-    await expect(dock).toHaveAttribute("data-dock-mode", "purchase");
+    const quickPurchase = page.getByTestId("sticky-quick-purchase");
+    await expect(quickPurchase).toBeVisible();
+    await expect(quickPurchase.getByText("₹4,499")).toBeVisible();
+    expect((await page.getByTestId("hero-gallery-column").boundingBox())!.y).toBeLessThan(0);
 
-    const dockMetrics = await page.evaluate(() => {
-      const dockEl = document.querySelector('[data-testid="details-sticky-rail"]');
-      const specsEl = document.getElementById("specifications");
-      const navEl = document.querySelector('[data-testid="section-sticky-nav"]');
-      if (!dockEl || !specsEl || !navEl) return null;
-      const db = dockEl.getBoundingClientRect();
-      const sb = specsEl.getBoundingClientRect();
-      const nb = navEl.getBoundingClientRect();
-      return {
-        dockPosition: getComputedStyle(dockEl).position,
-        dockLeft: db.left,
-        dockRight: db.right,
-        dockTop: db.top,
-        dockBottom: db.bottom,
-        specsLeft: sb.left,
-        navBottom: nb.bottom,
-        viewportHeight: window.innerHeight,
-      };
-    });
-    expect(dockMetrics).not.toBeNull();
-    expect(dockMetrics!.dockPosition).toBe("sticky");
-    expect(dockMetrics!.dockRight).toBeLessThanOrEqual(dockMetrics!.specsLeft);
-    expect(dockMetrics!.dockTop).toBeGreaterThanOrEqual(dockMetrics!.navBottom - 2);
-    expect(dockMetrics!.dockBottom).toBeLessThanOrEqual(dockMetrics!.viewportHeight + 12);
+    await quickPurchase.getByRole("button", { name: "Add to Cart" }).click();
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Cart, 1 item" }),
+    ).toBeVisible();
 
-    // Selecting Ultimate from left details sticky dock stays synced with compare table & hero card
-    await dock.getByRole("button", { name: "Ultimate" }).click();
-    await expect(dock.getByRole("button", { name: "Ultimate" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(page.getByRole("radio", { name: /Ultimate/ })).toBeChecked();
-
-    // 3. Mobile single-column hides desktop sticky rail cleanly and stacks thumbnails below stage
+    // 3. Mobile single-column hides desktop sticky quick-buy cleanly and stacks thumbnails below stage
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(dock).toBeHidden();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(quickPurchase).toBeHidden();
     const mobileMetrics = await page.evaluate(() => {
       const thumbs = document.querySelector('[aria-label="Project gallery thumbnails"]')!;
       const stage = document.querySelector('[data-testid="gallery-main-stage"]')!;
@@ -281,6 +421,18 @@ test.describe("Product Details Page", () => {
     await page.goBack();
     await expect(page).toHaveURL(/#specifications$/);
     await expect(specLink).toHaveAttribute("aria-current", "location");
+
+    // Scrolling to page footer and back up past #overview never re-triggers the hash jump
+    await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+    for (let step = 0; step < 30; step++) {
+      const beforeY = await page.evaluate(() => window.scrollY);
+      await page.mouse.wheel(0, -140);
+      await page.waitForTimeout(25);
+      const afterY = await page.evaluate(() => window.scrollY);
+      expect(afterY).toBeLessThanOrEqual(beforeY + 2);
+      if (afterY <= 0) break;
+    }
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test("adapts intelligently for single-image projects, partial packages, unavailable packages, and invalid slugs", async ({

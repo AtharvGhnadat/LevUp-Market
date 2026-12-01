@@ -3,14 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/auth/auth-context";
 import { useUnreadReplies } from "@/workspace/use-unread-replies";
 import { Logo } from "@/components/brand/Logo";
-import { primaryNav } from "@/data/navigation";
+import { primaryNav, primaryNavCurrent } from "@/data/navigation";
 import { cn } from "@/lib/cn";
 import { to } from "@/lib/routes";
 import { useCart } from "@/state/cart";
 import { AccountNavigation } from "./AccountNavigation";
 import { HeaderSearch } from "./HeaderSearch";
 import { MobileMenu } from "./MobileMenu";
-import { NavDropdown } from "./NavDropdown";
 import { resourceNavCurrent } from "@/resources/navigation";
 import { ResourceLink } from "./ResourceLink";
 import { SearchDialog } from "./SearchDialog";
@@ -99,14 +98,11 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
 
         <nav aria-label="Primary" className="hidden shrink-0 min-[75rem]:block">
           <ul className="market-primary">
-            <li>
-              <NavDropdown currentPath={currentPath} />
-            </li>
             {primaryNav.map(({ label, href }) => (
               <li key={href}>
                 <a
                   href={to(href)}
-                  aria-current={currentHref === href ? "page" : undefined}
+                  aria-current={primaryNavCurrent(href, currentHref)}
                   className="nav-site-link"
                 >
                   {label}

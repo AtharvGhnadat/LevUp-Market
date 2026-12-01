@@ -31,7 +31,7 @@ export function ProjectBreadcrumb({
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5 font-sans"
     >
       <ol className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {items.map((item, index) => (

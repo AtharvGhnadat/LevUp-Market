@@ -2,6 +2,68 @@ import { test, expect } from "@playwright/test";
 import { mockCatalog } from "./catalog-fixture";
 
 test.describe("Storefront & Catalog Flow", () => {
+  test("the catalog opening fits a complete first row on desktop and reflows at narrower sizes", async ({
+    page,
+  }) => {
+    await mockCatalog(page);
+    await page.route("https://images.unsplash.com/**", (route) => route.abort());
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/projects");
+    const results = page.getByRole("region", { name: "Project catalog" });
+    await expect(results.locator(".catalog-card")).toHaveCount(6);
+    const sizes = [
+      [320, 568],
+      [375, 667],
+      [390, 844],
+      [768, 1024],
+      [1024, 640],
+      [1366, 768],
+      [1440, 900],
+      [1920, 1080],
+      [667, 375],
+      [390, 730],
+      [390, 844],
+      ...[0.8, 1, 1.25, 1.5, 2].map((zoom) => [Math.round(1366 / zoom), Math.round(768 / zoom)]),
+    ];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      const layout = await results.evaluate((catalog) => {
+        const pane = catalog.querySelector(".catalog-results-pane")!;
+        pane.scrollTop = 0;
+        window.scrollTo({ top: 0, behavior: "instant" });
+        const cards = Array.from(pane.querySelectorAll(".catalog-card"), (card) =>
+          card.getBoundingClientRect(),
+        );
+        const firstRow = cards.filter((card) => Math.abs(card.top - cards[0].top) < 1);
+        const heroBottom = catalog.closest(".catalog-browse")!.getBoundingClientRect().bottom;
+        const nextTop = document
+          .querySelector("#catalog-custom-title")!
+          .closest("section")!
+          .getBoundingClientRect().top;
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          firstBottom: Math.max(...firstRow.map((card) => card.bottom)),
+          paneBottom: pane.getBoundingClientRect().bottom,
+          headerBottom: document.querySelector(".market-header")!.getBoundingClientRect().bottom,
+          introTop: document.querySelector(".catalog-intro")!.getBoundingClientRect().top,
+          toolsBottom: catalog.querySelector(".catalog-controls")!.getBoundingClientRect().bottom,
+          heroBottom,
+          nextTop,
+        };
+      });
+      const context = `${width}×${height} ${JSON.stringify(layout)}`;
+      expect(layout.overflow, context).toBeLessThanOrEqual(1);
+      expect(layout.introTop, context).toBeGreaterThanOrEqual(layout.headerBottom - 1);
+      expect(layout.nextTop, context).toBeGreaterThanOrEqual(layout.heroBottom - 1);
+      expect(layout.firstBottom, context).toBeLessThanOrEqual(layout.paneBottom + 1);
+      if (width >= 1024 && height >= 640) {
+        expect(layout.toolsBottom, context).toBeLessThanOrEqual(height);
+        expect(layout.firstBottom, context).toBeLessThanOrEqual(height + 1);
+      }
+    }
+  });
+
   test("homepage renders hero, navigation and sections", async ({ page }) => {
     await page.goto("/");
 
@@ -13,7 +75,7 @@ test.describe("Storefront & Catalog Flow", () => {
     await expect(logo).toBeVisible();
 
     const navigation = page.getByRole("navigation", { name: "Primary", exact: true });
-    await expect(navigation.getByRole("button", { name: "Projects", exact: true })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
     await expect(navigation.getByRole("link", { name: "Custom development" })).toHaveAttribute(
       "href",
       "/custom-project",
@@ -143,8 +205,12 @@ test.describe("Storefront & Catalog Flow", () => {
     await cards.getByRole("link", { name: "View packages for ESP32 sensor" }).click();
     await expect(page.getByRole("heading", { name: "ESP32 sensor" })).toBeVisible();
     await expect(page.getByText("₹123.45")).toBeVisible();
+    const assurances = page.getByRole("region", { name: "Build and delivery assurances" });
+    await expect(assurances.getByText("14-day implementation guidance")).toBeVisible();
     await expect(
-      page.getByText("Support: 14 days. Included revisions: 1 within 7 days."),
+      assurances.getByText(
+        "Pro Edition includes 1 engineering revision within a 7-day setup window.",
+      ),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Add to Cart" })).toBeVisible();
   });

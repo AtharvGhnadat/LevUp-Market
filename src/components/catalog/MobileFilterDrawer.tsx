@@ -48,7 +48,7 @@ export function MobileFilterDrawer({
       aria-label="Catalog filters"
       onClose={onClose}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) event.currentTarget.close();
       }}
       className="catalog-filter-drawer inset-x-0 bottom-0 mx-auto mt-auto mb-0 max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-line bg-white p-0 text-alloy backdrop:bg-alloy/55 open:flex lg:hidden"
     >
@@ -64,7 +64,7 @@ export function MobileFilterDrawer({
         </h2>
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => dialogRef.current?.close()}
           className="grid size-11 place-items-center rounded-sm hover:bg-mineral"
           aria-label="Close filters"
         >
@@ -83,7 +83,12 @@ export function MobileFilterDrawer({
         >
           Clear all
         </button>
-        <Button onClick={onClose} variant="ink" size="md" className="min-h-11 w-full">
+        <Button
+          onClick={() => dialogRef.current?.close()}
+          variant="ink"
+          size="md"
+          className="min-h-11 w-full"
+        >
           Show {resultsCount} {resultsCount === 1 ? "project" : "projects"}
         </Button>
       </div>

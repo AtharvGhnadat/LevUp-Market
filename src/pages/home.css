@@ -1,5 +1,4 @@
 .home-hero {
-  background-image: radial-gradient(ellipse at 92% 8%, var(--color-volt-tint), transparent 52%);
   --hero-header-offset: 4rem;
 }
 

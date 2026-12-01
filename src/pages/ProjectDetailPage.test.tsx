@@ -266,8 +266,14 @@ describe("ProjectDetailPage", () => {
     // Defaults to available Elite edition
     expect(screen.getByTestId("selected-package-price").textContent).toBe("₹4,499");
 
-    // Select hybrid delivery method on Elite -> adds ₹2,400 kit fee -> ₹6,899
+    // Select optional hardware kit checkbox on Elite -> adds ₹2,400 kit fee -> ₹6,899 and syncs select
+    const kitCheckbox = screen.getByRole("checkbox", { name: /Add optional hardware kit/i });
+    fireEvent.click(kitCheckbox);
+    expect(screen.getByTestId("selected-package-price").textContent).toBe("₹6,899");
     const select = screen.getByLabelText(/Delivery method/i) as HTMLSelectElement;
+    expect(select.value).toBe("hybrid");
+    fireEvent.change(select, { target: { value: "digital" } });
+    expect(screen.getByTestId("selected-package-price").textContent).toBe("₹4,499");
     fireEvent.change(select, { target: { value: "hybrid" } });
     expect(screen.getByTestId("selected-package-price").textContent).toBe("₹6,899");
 
@@ -449,12 +455,16 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByText("Bench-tested prototype")).toBeNull();
     expect(screen.getByTestId("buyer-assurance")).toBeTruthy();
     expect(screen.getByText("30-day implementation guidance")).toBeTruthy();
-    expect(screen.getByTestId("details-sticky-rail").getAttribute("data-dock-mode")).toBe(
-      "summary",
+    expect(screen.getByRole("link", { name: "See edition comparison" }).getAttribute("href")).toBe(
+      "#compare-editions",
     );
+    expect(screen.getByRole("heading", { level: 3, name: "What you get (Elite)" })).toBeTruthy();
     expect(
       screen.getByRole("heading", { level: 2, name: "Deliverables & requirements" }),
     ).toBeTruthy();
+    const notesBtn = screen.getByRole("button", { name: "Compatibility & exclusions" });
+    fireEvent.click(notesBtn);
+    expect(screen.getByText("Works with ESP32 development boards.")).toBeTruthy();
 
     // Progressive disclosure when specs > 5
     const specToggle = screen.getByRole("button", { name: "Show all 6 specifications" });

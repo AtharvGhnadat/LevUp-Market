@@ -35,15 +35,19 @@ function ProductDetailSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading project details" className="space-y-8 py-6">
       <div className="h-4 w-64 animate-pulse rounded bg-mineral-deep motion-reduce:animate-none" />
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-6">
-          <div className="aspect-[4/3] w-full animate-pulse rounded-xl border border-line bg-mineral-deep motion-reduce:animate-none" />
-          <div className="flex gap-2.5">
-            <div className="aspect-[4/3] w-20 animate-pulse rounded-lg bg-mineral-deep motion-reduce:animate-none" />
-            <div className="aspect-[4/3] w-20 animate-pulse rounded-lg bg-mineral-deep motion-reduce:animate-none" />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="space-y-2.5 lg:col-span-6">
+          <div className="flex flex-col gap-2.5 md:flex-row">
+            <div className="hidden flex-col gap-2 md:flex md:w-[4rem]">
+              <div className="aspect-square w-full animate-pulse rounded-xl bg-mineral-deep motion-reduce:animate-none" />
+              <div className="aspect-square w-full animate-pulse rounded-xl bg-mineral-deep motion-reduce:animate-none" />
+              <div className="aspect-square w-full animate-pulse rounded-xl bg-mineral-deep motion-reduce:animate-none" />
+            </div>
+            <div className="aspect-[4/3] w-full flex-1 animate-pulse rounded-2xl border border-line bg-mineral-deep motion-reduce:animate-none lg:h-[clamp(18rem,44dvh,22.5rem)]" />
           </div>
+          <div className="h-18 w-full animate-pulse rounded-xl border border-line bg-mineral-deep motion-reduce:animate-none" />
         </div>
-        <div className="space-y-4 rounded-xl border border-line bg-white p-6 lg:col-span-6">
+        <div className="space-y-3 rounded-2xl border border-line bg-white p-4 lg:col-span-6">
           <div className="flex gap-2">
             <div className="h-6 w-24 animate-pulse rounded-full bg-mineral-deep motion-reduce:animate-none" />
             <div className="h-6 w-28 animate-pulse rounded-full bg-mineral-deep motion-reduce:animate-none" />
@@ -221,7 +225,9 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
       }
       const headerHeight =
         document.querySelector(".market-header")?.getBoundingClientRect().height ?? 72;
-      setIsHeroPassed(rect.bottom <= headerHeight + 8);
+      setIsHeroPassed((prev) =>
+        prev ? rect.bottom <= headerHeight + 64 : rect.bottom <= headerHeight + 4,
+      );
     };
 
     evaluateHeroPassed();
@@ -262,16 +268,6 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
     addTimerRef.current = window.setTimeout(() => {
       setIsAdding(false);
     }, 350);
-  }
-
-  function handleScrollToHero() {
-    const reduced = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-    const heading = document.getElementById("package-purchase-heading");
-    if (heading) {
-      heading.scrollIntoView?.({ behavior: reduced ? "auto" : "smooth", block: "center" });
-    } else {
-      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-    }
   }
 
   return (
@@ -330,14 +326,14 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
               projectTitle={project.title}
             />
 
-            {/* Hero Stage: Left Gallery sticks until Right Purchase + Assurance column ends */}
+            {/* Hero Showcase: Viewport-adaptive split keeping gallery, trust strip, price, and CTAs cleanly above the fold */}
             <section
               aria-label="Project media and package configuration"
-              className="grid grid-cols-1 items-start gap-8 pb-8 lg:grid-cols-12"
+              className="grid grid-cols-1 items-start gap-4 pb-4 lg:grid-cols-12 lg:gap-6"
             >
               <div
                 data-testid="hero-gallery-column"
-                className="min-w-0 lg:sticky lg:top-[calc(var(--detail-header-height,4.5rem)+1rem)] lg:col-span-6"
+                className="hero-card-enter min-w-0 space-y-2.5 [overflow-anchor:none] lg:col-span-6 [@media(min-width:64rem)_and_(min-height:40rem)]:sticky [@media(min-width:64rem)_and_(min-height:40rem)]:top-[calc(var(--detail-header-height,4.5rem)+0.5rem)]"
               >
                 <ProjectGallery
                   key={project.id}
@@ -346,11 +342,13 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
                   media={project.media}
                   fallbackImageId={project.imageId}
                 />
+                <BuyerAssuranceCard selectedPackage={activePackage} />
               </div>
 
               <div
                 data-testid="hero-purchase-column"
-                className="min-w-0 w-full space-y-4 lg:col-span-6 lg:max-w-[34.5rem] lg:justify-self-end"
+                style={{ animationDelay: "60ms" }}
+                className="hero-card-enter w-full min-w-0 lg:col-span-6"
               >
                 <ProductPurchaseCard
                   project={project}
@@ -363,29 +361,21 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
                   isAddingExternal={isAdding}
                   addFeedbackExternal={addFeedback}
                 />
-                <BuyerAssuranceCard
-                  project={project}
-                  selectedPackage={activePackage}
-                  activeDeliveryOption={deliveryOption}
-                />
               </div>
             </section>
 
-            {/* Information Stage: Full-width Sticky Section Nav + Left Sticky Dock & Flowing Right Details */}
+            {/* Full-width Sticky Section Nav & Balanced Editorial Information Grid */}
             <ProjectDetailsSections
               project={project}
               selectedPackageId={effectivePackageId}
               selectedEditionName={activePackage?.name}
-              selectedDeliveryMethod={effectiveDeliveryMethod}
-              onSelectPackage={handleSelectPackage}
-              onSelectDeliveryMethod={setSelectedDeliveryMethod}
+              totalPaise={currentTotalPaise}
+              canPurchase={Boolean(activePackage && activePackage.isAvailable)}
               entitledFiles={entitledFiles}
               isHeroPassed={isHeroPassed}
               isAdding={isAdding}
               isAlreadyInCart={isAlreadyInCart}
-              addFeedback={addFeedback}
               onAddToCart={handleAddToCart}
-              onScrollToHero={handleScrollToHero}
             />
 
             <RelatedProjectsSection project={project} />

@@ -86,7 +86,7 @@ export function HeroSection() {
             </form>
           </div>
 
-          <div className="home-hero-image relative mx-auto w-full max-w-[18.5rem] translate-y-4 sm:max-w-[29rem] lg:max-w-none lg:translate-y-6">
+          <div className="home-hero-image relative mx-auto mt-9 w-full max-w-[18.5rem] sm:mt-12 sm:max-w-[29rem] lg:mt-16 lg:max-w-none">
             {artworkPending && (
               <div
                 aria-hidden="true"

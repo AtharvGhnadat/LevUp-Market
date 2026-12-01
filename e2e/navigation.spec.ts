@@ -42,22 +42,39 @@ test("the homepage reserves artwork space while keeping the hero actions availab
   await expect(page.locator("html")).toHaveCSS("scroll-behavior", "smooth");
 });
 
-test("About explains the two purchase paths and fits narrow screens", async ({ page }) => {
+test("About renders interactive blueprint, live workflow steps, disciplines, and fits narrow screens", async ({
+  page,
+}) => {
   await page.goto("/about");
   const about = page.getByRole("main").getByRole("article");
   await expect(about.getByRole("heading", { level: 1 })).toHaveText(
-    "Engineering projects with a clear scope.",
+    "Engineering projects, made ready for the real world.",
   );
-  await expect(about.getByRole("link", { name: "Browse projects", exact: true })).toHaveAttribute(
+  await expect(about.getByRole("link", { name: "Explore projects", exact: true })).toHaveAttribute(
     "href",
     "/projects",
   );
-  await expect(about.getByRole("link", { name: "Explore robotics" })).toHaveAttribute(
-    "href",
-    "/projects?category=robotics",
-  );
-  await expect(about.getByRole("heading", { name: "Before you choose a package" })).toBeVisible();
+  await expect(
+    about.getByRole("link", { name: "Request a custom build", exact: true }),
+  ).toHaveAttribute("href", "/custom-project");
+  await expect(about.getByRole("heading", { name: /What LevUp.*actually provides/ })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "What you can expect" })).toBeVisible();
   await expect(page.locator("#custom-title")).toHaveCount(1);
+
+  // Hovering the interactive buyer kit region unpacks all four component notations
+  const kitRegion = about.getByRole("region", { name: "Inside every project kit" });
+  await expect(kitRegion).toBeVisible();
+  await kitRegion.hover();
+  await expect(about.getByRole("button", { name: /Inspect PCB \/ Controller/ })).toBeVisible();
+  await expect(about.getByRole("button", { name: /Inspect Sensors \/ I\/O/ })).toBeVisible();
+  await expect(
+    about.getByRole("button", { name: /Inspect Source Code \(Documented\)/ }),
+  ).toBeVisible();
+  await expect(about.getByRole("button", { name: /Inspect Circuit & Setup Guides/ })).toBeVisible();
+
+  // Interactive processing step switch updates active stage cleanly
+  await about.getByRole("button", { name: /03.*Delivery & documentation/ }).click();
+  await expect(about.getByText("Stage 03 / 04 · Deliver")).toBeVisible();
 
   for (const width of [320, 375, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
@@ -66,20 +83,18 @@ test("About explains the two purchase paths and fits narrow screens", async ({ p
     );
   }
   await page.setViewportSize({ width: 375, height: 700 });
-  await about.getByRole("link", { name: "Browse ready-made projects" }).click();
-  await expect(page).toHaveURL(/\/projects\?type=ready-made$/);
+  await about.getByRole("link", { name: "Explore projects", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects$/);
   await page.goBack();
-  await about.getByRole("link", { name: "Start a custom brief" }).click();
+  await about.getByRole("link", { name: "Discuss your project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Plan your custom build." })).toBeVisible();
 });
 
-test("a pointer-opened navigation disclosure closes on Escape and keeps focus", async ({
-  page,
-}) => {
+test("the pointer-opened Account disclosure closes on Escape and keeps focus", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/login");
-  const header = page.getByRole("banner");
-  const trigger = header.getByRole("button", { name: "Projects", exact: true });
+  const trigger = header(page).getByRole("button", { name: "Account", exact: true });
+  await expect(trigger).toHaveAttribute("aria-disabled", "false");
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
@@ -87,19 +102,18 @@ test("a pointer-opened navigation disclosure closes on Escape and keeps focus", 
   await expect(trigger).toBeFocused();
 });
 
-test("desktop Projects disclosure supports keyboard navigation and real category links", async ({
-  page,
-}) => {
+test("desktop Projects is a direct keyboard-accessible catalog link", async ({ page }) => {
   await mockCatalog(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const banner = header(page);
   const nav = banner.getByRole("navigation", { name: "Primary" });
-  const projects = nav.getByRole("button", { name: "Projects", exact: true });
-  const allProjects = nav.getByRole("link", { name: "All projects", exact: true });
-  const electronics = nav.getByRole("link", { name: "IoT & Electronics" });
-
+  const projects = nav.getByRole("link", { name: "Projects", exact: true });
   await expect(projects).toBeVisible();
+  await expect(projects).toHaveAttribute("href", "/projects");
+  await expect(projects).not.toHaveAttribute("aria-expanded");
+  await expect(projects.locator("svg")).toHaveCount(0);
+
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -107,30 +121,14 @@ test("desktop Projects disclosure supports keyboard navigation and real category
   await page.keyboard.press("Tab");
   await expect(projects).toBeFocused();
   await expect(projects).toHaveCSS("outline-style", "solid");
-  await page.keyboard.press("Space");
-  await expect(projects).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Tab");
-  await expect(allProjects).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(projects).toBeFocused();
-  await expect(projects).toHaveAttribute("aria-expanded", "false");
-
   await page.keyboard.press("Enter");
-  await banner.getByRole("button", { name: "Search projects" }).focus();
-  await expect(projects).toHaveAttribute("aria-expanded", "false");
-  await projects.click();
-  await page.mouse.click(4, 30);
-  await expect(projects).toHaveAttribute("aria-expanded", "false");
-  await projects.click();
-  const panel = nav.locator(`[id="${await projects.getAttribute("aria-controls")}"]`);
-  await expect(panel.getByRole("link")).toHaveCount(7);
-  await expect(nav.getByRole("link", { name: "About", exact: true })).toBeVisible();
-  await electronics.click();
-  await expect(page).toHaveURL(/\/projects\?category=iot-electronics$/);
-  await expect(page.getByRole("main").locator("article").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(projects).toHaveAttribute("aria-current", "page");
+
+  await page.goto("/projects/esp32-smart-irrigation-controller");
   await expect(projects).toHaveAttribute("aria-current", "location");
   await projects.click();
-  await expect(electronics).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/projects$/);
 });
 
 test("public header links to working destinations, including Sign In and Create Account", async ({
@@ -239,20 +237,21 @@ test("compact drawer manages focus, section links and the switch to desktop", as
   ).toBeLessThan(0.001);
   await expect(drawer.getByRole("link", { name: "About", exact: true })).toBeVisible();
   await expect(page.locator("#mobile-menu:modal")).toHaveCount(1);
-  const projects = drawer.locator("summary").filter({ hasText: /^Projects$/ });
+  const projects = drawer.getByRole("link", { name: "Projects", exact: true });
+  await expect(projects).toHaveAttribute("href", "/projects");
+  await expect(drawer.locator("summary")).toHaveCount(0);
   await projects.focus();
-  await page.keyboard.press("Space");
-  await expect(drawer.getByRole("link", { name: "All projects" })).toBeVisible();
-  await expect(
-    drawer
-      .locator("details")
-      .filter({ has: page.locator("summary").filter({ hasText: /^Projects$/ }) }),
-  ).toHaveAttribute("open", "");
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 
   await menu.click();
+  await projects.click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(drawer).toBeHidden();
+
+  await menu.click();
+  await expect(projects).toHaveAttribute("aria-current", "page");
   await drawer.getByRole("link", { name: "How it works" }).click();
   await expect(page).toHaveURL(/\/#how-it-works$/);
   await expect(drawer).toBeHidden();
@@ -323,10 +322,9 @@ test("header fits the requested viewports and the 200% desktop reflow width", as
         expect((await menu.boundingBox())?.width).toBeGreaterThanOrEqual(44);
       } else {
         await expect(menu).toBeHidden();
-        await banner.getByRole("button", { name: "Projects", exact: true }).click();
-        const panel = banner.getByRole("link", { name: "All projects" });
-        await expect(panel).toBeInViewport();
-        await page.keyboard.press("Escape");
+        const projects = banner.getByRole("link", { name: "Projects", exact: true });
+        await expect(projects).toBeInViewport();
+        await expect(projects).toHaveAttribute("href", "/projects");
       }
     });
   }

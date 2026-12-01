@@ -7,6 +7,10 @@
 
 ## History
 
+### [2026-12-02] Storefront, product details, and About
+
+The header uses direct links with a matching mobile menu. The catalog adjusts card, filter, and page spacing. Product details use a compact gallery and package selector alongside purchase assurance, with responsive sticky section navigation and purchase actions. About adds original hardware illustrations and responsive sections covering the team?s purpose and project disciplines.
+
 ### [2026-11-29] Product Details storefront & sticky conversion choreography
 
 Redesigned the Product Details page (`/projects/:slug`) into a compact, commercial engineering layout under `checkpoint/v0.5.0-dev.3`:

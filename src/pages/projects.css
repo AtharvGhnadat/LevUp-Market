@@ -55,6 +55,26 @@
     padding: 0.5rem 0.75rem;
   }
 
+  .catalog-heading {
+    padding-block: clamp(0.875rem, 2.25vh, 1.5rem);
+  }
+
+  .catalog-section {
+    padding-block-end: clamp(1.5rem, 3vw, 2rem);
+  }
+
+  .catalog-intro {
+    padding-inline-start: clamp(0.875rem, 2vw, 1.25rem);
+  }
+
+  .catalog-intro h1 {
+    font-size: clamp(1.625rem, 2.3vw + 0.375rem, 2.125rem);
+  }
+
+  .catalog-intro p {
+    font-size: clamp(0.875rem, 0.65vw + 0.4rem, 0.9375rem);
+  }
+
   .catalog-intro::before {
     content: "";
     position: absolute;
@@ -182,14 +202,58 @@
     .catalog-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+
+    .catalog-grid .catalog-card__cover figure,
+    .catalog-grid > .catalog-card > figure {
+      max-block-size: clamp(
+        7rem,
+        calc(var(--catalog-viewport) - var(--catalog-header-height, 5rem) - 32rem),
+        26rem
+      );
+    }
   }
 
-  @media (min-width: 64rem) and (min-height: 40rem) {
+  .catalog-browse {
+    --catalog-viewport: 100vh;
+  }
+
+  @supports (height: 100dvh) {
+    .catalog-browse {
+      --catalog-viewport: 100dvh;
+    }
+  }
+
+  @media (min-width: 64rem) and (max-height: 58rem) {
+    .catalog-grid .catalog-card__cover img {
+      object-fit: contain;
+    }
+
+    .catalog-heading {
+      padding-block: 0.75rem;
+    }
+
+    .catalog-section {
+      padding-block-end: 0.75rem;
+    }
+
+    .catalog-tools,
+    .catalog-results-pane {
+      padding-block: 0.625rem;
+    }
+
+    .catalog-grid {
+      --catalog-card-padding: 0.625rem 0.75rem;
+      --catalog-card-detail-gap: 0.375rem;
+    }
+  }
+
+  @media (min-width: 64rem) and (min-height: 44rem) {
     .catalog-browse:has(.catalog-layout--panels) {
-      --catalog-header-space: 5rem;
+      --catalog-available: calc(var(--catalog-viewport) - var(--catalog-header-height, 5rem));
       display: flex;
       flex-direction: column;
-      block-size: calc(100dvh - var(--catalog-header-height, var(--catalog-header-space)));
+      min-block-size: var(--catalog-available);
+      max-block-size: max(var(--catalog-available), 36rem);
     }
 
     .catalog-browse:has(.catalog-layout--panels) .catalog-section {
@@ -237,19 +301,7 @@
     }
   }
 
-  @media (min-width: 75rem) and (min-height: 40rem) {
-    .catalog-browse:has(.catalog-layout--panels) {
-      --catalog-header-space: 5.75rem;
-    }
-  }
-
-  @media (min-width: 88rem) and (min-height: 40rem) {
-    .catalog-browse:has(.catalog-layout--panels) {
-      --catalog-header-space: 6rem;
-    }
-  }
-
-  @media (min-width: 64rem) and (max-width: 72rem) {
+  @media (min-width: 64rem) and (max-width: 72rem) and (min-height: 54rem) {
     .catalog-grid .catalog-card__purchase {
       flex-direction: column;
       align-items: stretch;
