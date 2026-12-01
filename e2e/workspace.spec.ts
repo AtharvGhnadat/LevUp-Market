@@ -387,18 +387,16 @@ base("public Resources, About and access controls work before login", async ({ p
   await header.getByRole("link", { name: "Resources", exact: true }).click();
   await page.getByRole("link", { name: "Project Guides Browse guides", exact: true }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
-    "Engineering Project Guides",
+    "Project Guides",
   );
   await header.getByRole("link", { name: "About", exact: true }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
-    "Engineering projects with a clear scope.",
+    "Engineering projects, made ready for the real world.",
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await header.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Site navigation" });
   await drawer.getByRole("link", { name: "Resources", exact: true }).click();
   await page.getByRole("link", { name: "Help Center Get help", exact: true }).click();
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
-    "Help Center & Buyer FAQs",
-  );
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Help Center");
 });

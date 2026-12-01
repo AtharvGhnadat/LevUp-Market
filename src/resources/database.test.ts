@@ -550,3 +550,55 @@ it("validates uploaded media header, extension, media type and length", async ()
     ),
   ).resolves.toBeNull();
 });
+
+it("organizes published guides across all five guide topics and filters them securely", async () => {
+  await reset();
+  await db.exec("set role anon");
+  const topicCounts = await db.query<{ guide_topic: string; total: string }>(
+    "select guide_topic, count(*)::text as total from knowledge_entries where kind='guide' and published and guide_topic is not null group by guide_topic order by guide_topic",
+  );
+  expect(topicCounts.rows.map((row) => row.guide_topic)).toEqual([
+    "buying",
+    "choosing",
+    "files",
+    "getting-started",
+    "troubleshooting",
+  ]);
+  const filtered = await db.query<{ slug: string }>(
+    "select slug from search_knowledge('', 'guide', null, 1, null, 'choosing') order by slug",
+  );
+  expect(filtered.rows.map((r) => r.slug)).toEqual([
+    "check-requirements-before-buying",
+    "choose-an-engineering-project",
+    "understanding-pro-elite-ultimate-editions",
+  ]);
+  await expect(
+    db.query("select * from search_knowledge('', 'guide', null, 1, null, 'invalid-topic')"),
+  ).rejects.toMatchObject({ code: "22023" });
+});
+
+it("organizes published documentation across all six topics and enforces topic filters securely", async () => {
+  await reset();
+  await db.exec("set role anon");
+  const topicCounts = await db.query<{ doc_topic: string; total: string }>(
+    "select doc_topic, count(*)::text as total from knowledge_entries where kind='doc' and published and doc_topic is not null group by doc_topic order by doc_topic",
+  );
+  expect(topicCounts.rows.map((row) => row.doc_topic)).toEqual([
+    "files-formats",
+    "getting-started",
+    "hardware-setup",
+    "hybrid-integration",
+    "software-environment",
+    "troubleshooting",
+  ]);
+  const essentials = await db.query<{ slug: string }>(
+    "select slug from search_knowledge('', 'doc', null, 1, null, null, 'getting-started') order by slug",
+  );
+  expect(essentials.rows.map((r) => r.slug)).toEqual([
+    "before-you-begin",
+    "understanding-project-files",
+  ]);
+  await expect(
+    db.query("select * from search_knowledge('', 'doc', null, 1, null, null, 'invalid-doc-topic')"),
+  ).rejects.toMatchObject({ code: "22023" });
+});

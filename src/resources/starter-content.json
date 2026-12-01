@@ -3,6 +3,7 @@
     "slug": "choose-an-engineering-project",
     "kind": "guide",
     "discipline": null,
+    "guide_topic": "choosing",
     "title": "How to choose the right engineering project",
     "summary": "Compare the skills, tools, delivery format, and support each package requires.",
     "body": "Start with the outcome you need to demonstrate. If it depends on a particular controller, operating system, or sensor, filter the catalog for that requirement first.\n\nRead the selected package before purchasing. A digital package may include source files and setup instructions. A kit or assembled build may include physical components. The listing should specify what is included, what you will need separately, and whether delivery and setup support are available.\n\nChoose custom development when a ready-made design cannot meet a required constraint. Include the deadline, success criteria, and interfaces in your project brief."
@@ -11,6 +12,7 @@
     "slug": "sensor-integration",
     "kind": "guide",
     "discipline": "hardware",
+    "guide_topic": "getting-started",
     "title": "Sensor integration and setup guide",
     "summary": "Check pin assignments, voltage levels, and signal behavior before integrating a sensor.",
     "body": "Review the board and sensor data sheets and compare their supply and logic-voltage limits. With power disconnected, wire power, a shared ground, and the documented signal pins. Use a level shifter if either device requires one.\n\nStart with one sensor and a minimal readout. Confirm readings at several known positions or conditions. Record the pins and expected range before connecting the rest of the project."
@@ -19,6 +21,7 @@
     "slug": "development-environment",
     "kind": "guide",
     "discipline": "software",
+    "guide_topic": "getting-started",
     "title": "Setting up the development environment",
     "summary": "Install the correct runtime, dependencies, and tools for your project.",
     "body": "Open the project README and confirm the supported runtime, toolchain, and version. Install dependencies with the lockfile and copy the sample configuration to a local file. Keep passwords and service credentials out of source control.\n\nRun the documented build and a minimal example before making changes. Record any setup differences so a teammate can reproduce the same environment."
@@ -27,6 +30,7 @@
     "slug": "integrate-a-hybrid-build",
     "kind": "guide",
     "discipline": "hybrid",
+    "guide_topic": "getting-started",
     "title": "Building a complete system: hardware + software",
     "summary": "Connect a working device to its software and verify the complete workflow.",
     "body": "Test the hardware and software independently first. Agree on the interface, data format, update interval, and expected behavior when the connection drops.\n\nConnect the two with a minimal test, log the inputs and outputs, and exercise both a normal run and a restart. Document the tested firmware and application versions with the final build."
@@ -35,6 +39,7 @@
     "slug": "hardware-setup-checklist",
     "kind": "doc",
     "discipline": "hardware",
+    "doc_topic": "hardware-setup",
     "title": "Hardware project setup checklist",
     "summary": "Review the bill of materials, wiring, power, and first-boot checks.",
     "body": "Match part numbers and quantities against the package bill of materials. Use the diagram for the specific board revision. Check each connection with power off, including supply polarity and ground.\n\nUse the documented power supply and boot the controller with only essential peripherals attached. Add components one at a time and check the expected behavior after each change."
@@ -43,6 +48,7 @@
     "slug": "software-configuration",
     "kind": "doc",
     "discipline": "software",
+    "doc_topic": "software-environment",
     "title": "Software configuration and integration",
     "summary": "Find application setup, dependency, and integration checks.",
     "body": "Use the package README to locate environment options and required credentials. Keep configuration values in the documented local environment file and use a development account for external integrations.\n\nConfirm the application can boot, check one representative input and output, and record any integration services that need separate setup."
@@ -51,6 +57,7 @@
     "slug": "system-commissioning",
     "kind": "doc",
     "discipline": "hybrid",
+    "doc_topic": "hybrid-integration",
     "title": "Hybrid system commissioning checklist",
     "summary": "Verify firmware, communications, and the end-to-end workflow before handoff.",
     "body": "Record the hardware revision, firmware version, application version, and interface settings. Check that the hardware reports a known input and the software displays it correctly.\n\nSwitch the device off and on and confirm the system reconnects. Capture the expected signal states and attach them to the handoff notes."
@@ -90,5 +97,167 @@
     "title": "How do I request a project change?",
     "summary": "Tell the team what changed and ask for a revised scope.",
     "body": "Open support from your account and include the current project or custom request reference. Describe what you want changed and whether it affects your deadline. The team will review the revision and confirm any scope, cost, or timing implications before it proceeds."
+  },
+  {
+    "slug": "troubleshoot-a-download",
+    "kind": "help",
+    "help_topic": "files",
+    "discipline": null,
+    "title": "What should I do if a download fails?",
+    "summary": "Check the account used to buy the package and open a fresh link.",
+    "body": "Sign in with the account used for the order. Open My Projects and check that the file is listed for the purchased package. If a protected documentation link expired, open the documentation again and request a fresh link. If a file still does not open, contact support with the order reference, file name, and what happened."
+  },
+  {
+    "slug": "contact-technical-support",
+    "kind": "help",
+    "help_topic": "technical",
+    "discipline": null,
+    "title": "How can I contact technical support?",
+    "summary": "Open a technical assistance ticket and include details that help diagnose the issue.",
+    "body": "Open Contact Support in Resources and sign in. Choose Technical assistance and describe what you expected, what happened, and any error message you saw. If the issue relates to an order or purchased project, select it in the form. You can follow the conversation in My support tickets. Keep passwords and payment details out of your message."
+  },
+  {
+    "slug": "recover-account-access",
+    "kind": "help",
+    "help_topic": "account",
+    "discipline": null,
+    "title": "What if I cannot sign in to my account?",
+    "summary": "Use the sign-in method you originally used or request a password reset.",
+    "body": "Check that you are using the email address associated with your LevUp account. If you used Google, continue with the same Google account. If you used a password, choose Forgot password on the sign-in page and follow the instructions. If you still need help, use the contact options on the site and avoid sharing your password or verification links."
+  },
+  {
+    "slug": "understanding-pro-elite-ultimate-editions",
+    "kind": "guide",
+    "discipline": null,
+    "guide_topic": "choosing",
+    "title": "Understanding Pro, Elite and Ultimate editions",
+    "summary": "Compare deliverables, documentation depth, hardware kit availability, and support across editions.",
+    "body": "Every LevUp catalog project is structured around up to three clear editions: Pro, Elite, and Ultimate. Availability depends on the specific build, so always check the edition selector on the project detail page before adding to your cart.\n\nPro edition is built for self-directed makers and teams who mainly need complete verified source code, circuit schematics, bill of materials, and core setup documentation via digital download.\n\nElite edition adds deeper implementation guidance, component selection notes, customization references, and optional hardware kit pairing where listed.\n\nUltimate edition is designed for teams needing a ready-to-demonstrate engineering workflow with complete walkthrough notes, priority technical onboarding, and bundled tested hardware when selected."
+  },
+  {
+    "slug": "check-requirements-before-buying",
+    "kind": "guide",
+    "discipline": null,
+    "guide_topic": "choosing",
+    "title": "Check requirements before buying",
+    "summary": "Verify host OS, IDE versions, power supplies, and hardware tools before starting a project.",
+    "body": "Open the Technical Specifications and Before You Buy sections on any project page prior to ordering. Confirm the target microcontroller or runtime (for example ESP32 via Arduino IDE 2.x or PlatformIO, Python 3.11+, or Node.js) matches what you can run locally.\n\nFor hardware and hybrid systems, check whether an external bench power supply, USB-to-UART cable, multimeter, or sensors are needed separately when ordering a digital-only edition.\n\nReading the exclusions list early avoids surprises around field mounting hardware, cloud subscriptions, or custom enclosures that fall outside the standard package."
+  },
+  {
+    "slug": "digital-files-or-hardware-kit",
+    "kind": "guide",
+    "discipline": null,
+    "guide_topic": "buying",
+    "title": "Digital files or hardware kit?",
+    "summary": "Understand the difference between instant digital deliverables and tested hardware kit dispatch.",
+    "body": "Package edition and delivery method serve two distinct purposes on LevUp Projects. Your edition determines the software assets, documentation depth, and support scope, whereas the delivery method controls how you receive the build.\n\nChoose Digital deliverables when you already own components or intend to source parts locally. Immediately after payment verification, encrypted short-lived download links for firmware, schematics, BOM CSVs, and setup PDFs unlock inside My Projects.\n\nChoose a Tested hardware kit when the project offers physical fulfillment and you want pre-verified modules packed for courier dispatch alongside digital source deliverables."
+  },
+  {
+    "slug": "how-custom-modifications-work",
+    "kind": "guide",
+    "discipline": null,
+    "guide_topic": "buying",
+    "title": "How custom modifications work",
+    "summary": "See how custom project requests are scoped, quoted, built, and delivered cleanly.",
+    "body": "When an existing catalog project is close to your goal but requires a different sensor interface, telemetry protocol, power envelope, or enclosure change, open Request Customization directly from that project page or start a new custom project brief.\n\nInclude three specifics in your request: target hardware or runtime constraints, measurable demo criteria, and your submission or field milestone date. Our engineering team reviews feasibility first and records scoped milestone terms before development begins.\n\nThroughout review and handoff, status updates and engineering messages stay organized in your customer workspace so nothing is lost over scattered chat threads."
+  },
+  {
+    "slug": "downloading-your-project-files",
+    "kind": "guide",
+    "discipline": "software",
+    "guide_topic": "files",
+    "title": "Downloading your project files",
+    "summary": "Access authorized source archives, schematics, and documentation cleanly after purchase.",
+    "body": "After checkout completes, sign in with the purchasing account and navigate to Account -> My Projects. Each line item lists your purchased package snapshot together with its authorized file manifest.\n\nFor security, technical assets live in private storage buckets and generate short-lived signed links on request. If a download tab stays open and expires, refresh the project deliverable list to mint a clean link.\n\nExtract the archive cleanly into a path without spaces before opening PlatformIO or Arduino IDE, and verify file integrity against the included manifest README."
+  },
+  {
+    "slug": "esp32-first-flash-setup",
+    "kind": "guide",
+    "discipline": "hardware",
+    "guide_topic": "getting-started",
+    "title": "Set up and flash an ESP32 project",
+    "summary": "Install USB-UART drivers, board packages, and flash your first telemetry firmware reliably.",
+    "body": "Before connecting your ESP32 board, install the CP2102 or CH340 USB-to-serial driver required by your operating system so the board appears as a valid COM or /dev/ttyUSB port.\n\nOpen Arduino IDE 2.x (with the Espressif esp32 board manager index installed) or PlatformIO using the supplied platformio.ini configuration. Close any external serial monitors so the COM port is not locked during upload.\n\nHold the BOOT button briefly if the board waits on Connecting..., confirm the baud rate at 115200 bps in Serial Monitor after flashing, and verify initial boot diagnostics before connecting external peripherals."
+  },
+  {
+    "slug": "troubleshooting-power-and-serial-checks",
+    "kind": "guide",
+    "discipline": "hardware",
+    "guide_topic": "troubleshooting",
+    "title": "Power rails and serial monitor diagnostics",
+    "summary": "Isolate brownout resets, floating ground references, and baud rate mismatches safely.",
+    "body": "Unexpected ESP32 reboots when actuating relays, Wi-Fi bursts, or motors almost always trace back to brownout detectors triggered by weak USB cables or shared 5V current limits. Measure the 3.3V and 5V rails under load with a multimeter.\n\nVerify common ground (GND) continuity between your microcontroller, external breakout boards, and driver modules before replacing connected modules. Never drive 5V-only logic pins directly into 3.3V inputs without level shifting.\n\nIf the serial console outputs garbled characters, reset the monitor baud rate to match Serial.begin(...) in firmware (usually 115200 baud) and press the hardware EN/RESET button once to observe the bootloader banner cleanly."
+  },
+  {
+    "slug": "troubleshooting-build-and-upload-errors",
+    "kind": "guide",
+    "discipline": "hybrid",
+    "guide_topic": "troubleshooting",
+    "title": "Resolve library, driver and upload failures",
+    "summary": "Fix mismatched library versions, missing environment variables, and failed firmware uploads.",
+    "body": "Compilation errors usually stem from globally installed library versions drifting from the project lockfile or library specification. Build with the pinned library versions listed in platformio.ini or the project README.\n\nFor hybrid dashboards and Python/Node host bridges, confirm your local .env configuration file matches .env.example and verify firewall permissions allow local HTTP/MQTT ports on your LAN.\n\nIf a hardware kit exhibits persistent pin faults or missing files within your support window, capture your serial output and compiler log and open a ticket in Support referencing your order ID."
+  },
+  {
+    "slug": "before-you-begin",
+    "kind": "doc",
+    "discipline": null,
+    "doc_topic": "getting-started",
+    "title": "Before you begin",
+    "summary": "Key requirements, compatibility, and quick preparation steps for a smooth setup.",
+    "body": "Confirm the host operating system, runtime version, and USB-serial drivers required for your selected package before powering any hardware.\n\nIf you ordered a digital edition, review the bill of materials (bom.csv) first so you have matching voltage-level components, jumper wires, and a verified power supply on hand. Keep logic grounds common across controllers and external sensor boards.\n\nWork inside a directory path free of special characters or cloud-sync locks before building firmware or installing package dependencies."
+  },
+  {
+    "slug": "understanding-project-files",
+    "kind": "doc",
+    "discipline": null,
+    "doc_topic": "getting-started",
+    "title": "Understanding project files",
+    "summary": "Learn what's included in your project download, how files are organized, and how to use them.",
+    "body": "Each verified purchase provisions authorized access inside Account -> My Projects according to the package snapshot (Pro, Elite, or Ultimate).\n\nProject archives follow a consistent engineering layout: README.md documents exact build steps and pin tables, /firmware or /src contains versioned application source code, /hardware holds wiring schematics, Gerbers, and bom.csv, and /docs contains calibration and verification walkthroughs.\n\nShort-lived signed download URLs are generated only for active customer entitlements so project assets remain protected."
+  },
+  {
+    "slug": "esp32-hardware-setup",
+    "kind": "doc",
+    "discipline": "hardware",
+    "doc_topic": "hardware-setup",
+    "title": "ESP32 hardware setup",
+    "summary": "Pinout, wiring guidelines, and recommended components for ESP32-based projects.",
+    "body": "ESP32 GPIOs operate strictly at 3.3V logic levels. Never wire 5V signal outputs directly into digital inputs without a resistive divider or bidirectional logic level shifter.\n\nAvoid strapping pins (GPIO0, GPIO2, GPIO12, GPIO15) for heavy external pull-downs at boot, and reserve GPIO34-GPIO39 strictly as input-only channels. Check each schematic net label carefully before powering the 5V VIN or USB rail.\n\nWhen driving relays, servos, or actuators, power inductive loads from an isolated external 5V/12V supply sharing only a clean common GND reference with the microcontroller."
+  },
+  {
+    "slug": "arduino-ide-and-toolchain-setup",
+    "kind": "doc",
+    "discipline": "software",
+    "doc_topic": "software-environment",
+    "title": "Arduino IDE and toolchain setup",
+    "summary": "Install Arduino IDE, add ESP32 support, and configure the development toolchain.",
+    "body": "Install Arduino IDE 2.x or PlatformIO Core (VS Code extension) matching the configuration documented in the project README.\n\nFor Arduino IDE, add the Espressif ESP32 board manager index URL under Preferences, install the pinned board core version, and select the matching Dev Module target together with its COM or /dev/ttyUSB port.\n\nFor PlatformIO builds, open the project root folder containing platformio.ini so dependencies and upload flags resolve automatically without touching global system libraries."
+  },
+  {
+    "slug": "project-file-structure-and-formats",
+    "kind": "doc",
+    "discipline": "software",
+    "doc_topic": "files-formats",
+    "title": "Project file structure and formats",
+    "summary": "Overview of the project folder layout, key files, and supported file formats.",
+    "body": "All deliverable packages use open, standard engineering file formats: C/C++ (.ino, .cpp, .h) and Python (.py) source trees, PDF and editable CAD schematics, Gerber fabrication archives (.zip), CSV bills of materials (bom.csv), and STL/STEP mechanical enclosures where applicable.\n\nKeep environment secrets in local untracked .env files created from .env.example rather than modifying shared configuration constants directly."
+  },
+  {
+    "slug": "software-dependencies-and-versions",
+    "kind": "doc",
+    "discipline": "software",
+    "doc_topic": "software-environment",
+    "title": "Software dependencies and versions",
+    "summary": "Required libraries, recommended versions, and compatibility notes.",
+    "body": "Pin third-party libraries strictly to the versions recorded in platformio.ini, package-lock.json, or requirements.txt.\n\nUpgrading core Wi-Fi, MQTT, JSON, or sensor driver libraries outside tested versions can introduce breaking struct changes or heap fragmentation. Verify builds against the clean lockfile before applying custom modifications."
+  },
+  {
+    "slug": "common-flashing-and-connection-issues",
+    "kind": "doc",
+    "discipline": "hybrid",
+    "doc_topic": "troubleshooting",
+    "title": "Common flashing and connection issues",
+    "summary": "Troubleshoot upload errors, board not detected, and common connection problems.",
+    "body": "If the upload stalls on 'Connecting...' or reports port busy errors, close any open serial monitor windows, confirm CP2102 or CH340 USB-UART drivers are active, and hold the BOOT button briefly during connection handshake.\n\nFor brownout detector resets or Wi-Fi/MQTT disconnects, inspect 5V/3.3V rails under load with a multimeter, replace data-poor USB cables, and confirm local router SSID (2.4 GHz band) and broker host entries in your local config."
   }
 ]

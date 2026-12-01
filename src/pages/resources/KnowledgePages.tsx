@@ -1,19 +1,20 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { authEntry } from "@/auth/auth-navigation";
 import { useAuth } from "@/auth/auth-context";
 import { DataView } from "@/components/workspace/WorkspaceUI";
 import { to } from "@/lib/routes";
-import { useResourceSearch } from "@/resources/navigation";
 import { ResourceLink } from "@/components/layout/ResourceLink";
 import { useResourceQuery } from "@/resources/use-resource-query";
-import { ResourceSearchForm } from "./ResourceSearchForm";
+import { ResourceBreadcrumb } from "./ResourceBreadcrumb";
+import { DocumentationWorkspace } from "./DocumentationWorkspace";
+import { HelpCenterWorkspace } from "./HelpCenterWorkspace";
+import { ProjectGuidesWorkspace } from "./ProjectGuidesWorkspace";
 import {
   disciplineLabel,
   filterHref,
   kindLabel,
   knowledgeHref,
-  readKnowledgeFilters,
   resourceLibraryRoutes,
   ticketPath,
   type KnowledgeFilters,
@@ -27,31 +28,33 @@ import { useCustomerData } from "@/workspace/use-customer-data";
 const library = {
   guide: {
     href: resourceLibraryRoutes.guide,
-    title: "Engineering Project Guides",
-    description: "Choose a project, prepare your tools, and follow the steps for your build.",
+    title: "Project Guides",
+    description: "Straightforward help for choosing, buying and setting up your projects.",
   },
   doc: {
     href: resourceLibraryRoutes.doc,
-    title: "Documentation Library",
-    description: "Find setup notes, technical references, and files available for your projects.",
+    title: "Documentation",
+    description:
+      "Setup references, file formats, and compatibility notes for your engineering projects.",
   },
   help: {
     href: resourceLibraryRoutes.help,
-    title: "Help Center & Buyer FAQs",
+    title: "Help Center",
     description: "Find answers about purchases, project files, delivery, and support.",
   },
 };
 
-const layout = "mx-auto w-full max-w-5xl px-4 py-8 text-alloy sm:px-8 sm:py-12";
+const layout =
+  "mx-auto w-full max-w-337 px-4 pt-5 pb-12 text-alloy sm:px-6 sm:pt-7 lg:px-8 lg:pb-16";
 const title =
-  "mt-4 font-display text-[clamp(1.8rem,4vw,3rem)] font-extrabold leading-tight tracking-tight";
+  "mt-1.5 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.02em] text-alloy";
 const link =
-  "inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-volt-text underline-offset-4 hover:underline";
+  "inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-volt-text underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action";
 
 function BackLink({ href, children }: { href: string; children: string }) {
   return (
     <ResourceLink href={href} className={link}>
-      <ArrowLeft size={16} aria-hidden="true" />
+      <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
       {children}
     </ResourceLink>
   );
@@ -66,10 +69,11 @@ export function KnowledgeResults({
   filters: KnowledgeFilters;
   onlyRelated?: string;
 }) {
-  const { term, kind, discipline, page, helpTopic } = filters;
+  const { term, kind, discipline, page, helpTopic, guideTopic, docTopic } = filters;
   const load = useCallback(
-    (signal: AbortSignal) => searchKnowledge({ term, kind, discipline, page, helpTopic }, signal),
-    [term, kind, discipline, page, helpTopic],
+    (signal: AbortSignal) =>
+      searchKnowledge({ term, kind, discipline, page, helpTopic, guideTopic, docTopic }, signal),
+    [term, kind, discipline, page, helpTopic, guideTopic, docTopic],
   );
   const query = useResourceQuery(load);
   const result = query.state.status === "ready" ? query.state.value : null;
@@ -85,7 +89,7 @@ export function KnowledgeResults({
       }
       aria-label={onlyRelated ? "Related resources" : "Resource results"}
     >
-      <h2 className="font-display text-lg font-bold">
+      <h2 className="font-display text-lg font-bold tracking-tight text-alloy">
         {onlyRelated ? "Related resources" : filters.term ? "Search results" : "Browse resources"}
       </h2>
       {query.state.status === "loading" && (
@@ -146,7 +150,12 @@ export function KnowledgeResults({
                           {entry.summary}
                         </span>
                       </span>
-                      <ArrowRight size={17} className="text-volt-text" aria-hidden="true" />
+                      <ArrowRight
+                        size={17}
+                        strokeWidth={1.5}
+                        className="text-volt-text"
+                        aria-hidden="true"
+                      />
                     </ResourceLink>
                   </li>
                 ))}
@@ -174,7 +183,7 @@ export function KnowledgeResults({
                   Previous page
                 </ResourceLink>
               )}
-              <span className="text-sm text-muted">Page {page}</span>
+              <span className="text-sm text-muted tabular-nums">Page {page}</span>
               {result.more && (
                 <ResourceLink
                   className={link}
@@ -192,119 +201,106 @@ export function KnowledgeResults({
 }
 
 export function KnowledgeLibrary({ kind }: { kind: ResourceKind }) {
-  const { href, title: heading, description } = library[kind];
-  const search = useResourceSearch();
-  const params = new URLSearchParams(search);
-  const filters = readKnowledgeFilters(params, kind);
-  const showDiscipline =
-    kind !== "help" && (filters.discipline || Boolean(params.get("discipline")));
-  return (
-    <article className={layout}>
-      <BackLink href="/resources">Resources &amp; Support</BackLink>
-      <h1 className={title}>{heading}</h1>
-      <p className="mt-2 text-muted">{description}</p>
-      <ResourceSearchForm key={search} path={href} filters={filters} />
-      {showDiscipline && (
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 rounded-md border border-line bg-mineral px-3 text-sm">
-          <p role="status" className="py-2">
-            {filters.discipline ? (
-              <>
-                Discipline <strong className="ms-1">{disciplineLabel[filters.discipline]}</strong>
-              </>
-            ) : (
-              "That discipline is unavailable. Showing all disciplines."
-            )}
-          </p>
-          <ResourceLink
-            className={link + " min-h-11 underline"}
-            href={filterHref(href, { ...filters, discipline: null, page: 1 })}
-            onClick={(event) => {
-              if (
-                !event.button &&
-                !event.metaKey &&
-                !event.ctrlKey &&
-                !event.shiftKey &&
-                !event.altKey
-              )
-                requestAnimationFrame(() =>
-                  document.getElementById("resource-query")?.focus({ preventScroll: true }),
-                );
-            }}
-          >
-            Clear discipline filter
-          </ResourceLink>
-        </div>
-      )}
-      <KnowledgeResults path={href} filters={filters} />
-      {kind === "help" && (
-        <ResourceLink href={"/resources/support"} className={link + " mt-4"}>
-          Contact support <ArrowRight size={16} aria-hidden="true" />
-        </ResourceLink>
-      )}
-    </article>
-  );
+  if (kind === "guide") {
+    return <ProjectGuidesWorkspace />;
+  }
+  if (kind === "doc") {
+    return <DocumentationWorkspace />;
+  }
+  return <HelpCenterWorkspace />;
 }
 
 export function KnowledgeArticle({ kind, slug }: { kind: ResourceKind; slug: string }) {
   const { href, title: heading } = library[kind];
   const load = useMemo(() => loadKnowledge(kind, slug), [kind, slug]);
   const query = useCustomerData(slug, load);
-  const guide = kind === "guide" && query.state.status === "ready" ? query.state.value.entry : null;
-  const minutes = estimateReadingMinutes(guide?.body);
-  const libraryHref = guide?.discipline
-    ? href + "?" + new URLSearchParams({ discipline: guide.discipline })
-    : href;
+  const entryData = query.state.status === "ready" ? query.state.value.entry : null;
+  const minutes = estimateReadingMinutes(entryData?.body);
+  const libraryHref =
+    kind === "help" && entryData?.help_topic
+      ? href + "?" + new URLSearchParams({ topic: entryData.help_topic })
+      : entryData?.discipline
+        ? href + "?" + new URLSearchParams({ discipline: entryData.discipline })
+        : href;
+
   return (
     <article className={layout}>
-      <BackLink href={libraryHref}>{heading}</BackLink>
+      <ResourceBreadcrumb
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Resources", href: "/resources" },
+          { label: heading, href: libraryHref },
+          ...(entryData ? [{ label: entryData.title }] : []),
+        ]}
+      />
       <DataView {...query}>
         {({ entry, local }) =>
           entry ? (
-            <>
-              <header className="mt-4 border-b border-line pb-5">
-                <p className="text-sm font-semibold text-volt-text">
-                  {kindLabel[entry.kind]}
-                  {entry.discipline ? " · " + disciplineLabel[entry.discipline] : ""}
-                  {minutes !== null && ` · ${minutes} min read`}
-                </p>
-                <h1 className={title + " mt-2 wrap-anywhere"}>{entry.title}</h1>
-                <p className="mt-2 max-w-2xl text-muted wrap-anywhere">{entry.summary}</p>
-              </header>
-              <div className="my-6 max-w-3xl space-y-4 leading-relaxed wrap-anywhere">
-                {entry.body.split(/\n\s*\n/).map((paragraph, index) => (
-                  <p className="whitespace-pre-line" key={index}>
-                    {paragraph}
+            <div className="mt-2 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+              <div className="min-w-0 max-w-3xl">
+                <header className="border-b border-line pb-5">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-volt-text">
+                    <span>
+                      {kindLabel[entry.kind]}
+                      {entry.discipline ? " · " + disciplineLabel[entry.discipline] : ""}
+                    </span>
+                    {minutes !== null && (
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <span aria-hidden="true">·</span>
+                        <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
+                        <span>{minutes} min read</span>
+                      </span>
+                    )}
                   </p>
-                ))}
-              </div>
-              {kind === "doc" && !local && (
-                <ProjectFiles id={entry.id} path={knowledgeHref(entry)} />
-              )}
-              {kind === "help" && (
-                <div className="mb-5 flex flex-wrap gap-x-5">
-                  <a href={to("/dashboard/orders")} className={link}>
-                    View orders
-                  </a>
-                  <a href={to("/dashboard/projects")} className={link}>
-                    Find purchased files
-                  </a>
-                  <a href={to(ticketPath)} className={link}>
-                    Open a support ticket
-                  </a>
+                  <h1 className={title + " mt-2 wrap-anywhere"}>{entry.title}</h1>
+                  <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted wrap-anywhere">
+                    {entry.summary}
+                  </p>
+                </header>
+                <div className="my-6 space-y-4 text-[0.9375rem] leading-relaxed text-alloy wrap-anywhere">
+                  {entry.body.split(/\n\s*\n/).map((paragraph, index) => (
+                    <p className="whitespace-pre-line" key={index}>
+                      {paragraph}
+                    </p>
+                  ))}
                 </div>
-              )}
-              <KnowledgeResults
-                path={href}
-                filters={{
-                  term: "",
-                  kind,
-                  discipline: entry.discipline,
-                  page: 1,
-                  helpTopic: entry.help_topic,
-                }}
-                onlyRelated={slug}
-              />
-            </>
+                {kind === "doc" && !local && (
+                  <ProjectFiles id={entry.id} path={knowledgeHref(entry)} />
+                )}
+                {kind === "help" && (
+                  <div className="mb-5 flex flex-wrap gap-x-5">
+                    <a href={to("/dashboard/orders")} className={link}>
+                      View orders
+                    </a>
+                    <a href={to("/dashboard/projects")} className={link}>
+                      Find purchased files
+                    </a>
+                    <a href={to(ticketPath)} className={link}>
+                      Open a support ticket
+                    </a>
+                  </div>
+                )}
+                <div className="mt-6 border-t border-line pt-4">
+                  <BackLink href={kind === "guide" ? href : libraryHref}>
+                    {kind === "guide" ? "Browse all guides" : `Back to ${heading}`}
+                  </BackLink>
+                </div>
+              </div>
+              <aside className="min-w-0 lg:sticky lg:top-24">
+                <KnowledgeResults
+                  path={href}
+                  filters={{
+                    term: "",
+                    kind,
+                    discipline: entry.discipline,
+                    page: 1,
+                    helpTopic: entry.help_topic,
+                    guideTopic: null,
+                  }}
+                  onlyRelated={slug}
+                />
+              </aside>
+            </div>
           ) : (
             <div className="mt-4">
               <h1 className={title}>Resource unavailable</h1>

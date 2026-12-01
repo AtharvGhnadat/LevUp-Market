@@ -57,6 +57,16 @@ async function mockKnowledge(page: Page) {
       });
     if (params.has("or")) return route.fulfill({ json: [...editorial].reverse() });
     const slug = params.get("slug");
+    if (
+      !slug &&
+      (params.get("kind") === "eq.guide" ||
+        params.get("kind") === "eq.doc" ||
+        params.get("kind") === "eq.help") &&
+      !params.has("limit")
+    ) {
+      const targetKind = params.get("kind")!.slice(3);
+      return route.fulfill({ json: seeded.filter((row) => row.kind === targetKind) });
+    }
     if (slug?.startsWith("in."))
       return route.fulfill({
         json: seeded.filter((row) => slug.slice(4, -1).split(",").includes(row.slug)),
@@ -113,10 +123,10 @@ test("final support CTA and shared footer reach the canonical Resources routes w
   );
   for (const [label, path, heading] of [
     ["Resources Hub", "/resources", "Resources & Support"],
-    ["Project Guides", "/resources/guides", "Engineering Project Guides"],
-    ["Documentation", "/resources/docs", "Documentation Library"],
-    ["Help Center", "/resources/help", "Help Center & Buyer FAQs"],
-    ["Contact Support", "/resources/support", "Contact support"],
+    ["Project Guides", "/resources/guides", "Project Guides"],
+    ["Documentation", "/resources/docs", "Documentation"],
+    ["Help Center", "/resources/help", "Help Center"],
+    ["Contact Support", "/resources/support", "Contact Support"],
   ]) {
     const link = footer.getByRole("link", { name: label, exact: true });
     await expect(link).toHaveAttribute("href", path);
@@ -126,7 +136,7 @@ test("final support CTA and shared footer reach the canonical Resources routes w
     expect(await timeOrigin(page)).toBe(origin);
   }
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help Center & Buyer FAQs");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help Center");
   await footer.getByRole("link", { name: "Back to top" }).click();
   await expect(page.locator("#page-top")).toBeFocused();
 });
@@ -134,7 +144,7 @@ test("final support CTA and shared footer reach the canonical Resources routes w
 test("the shared footer destinations resolve and unavailable policies are explicit", async ({
   page,
 }) => {
-  await page.goto("/resources");
+  await page.goto("/resources", { waitUntil: "domcontentloaded" });
   const footer = page.getByRole("contentinfo");
   for (const [label, path, target] of [
     ["LevUp Projects home", "/", "#main h1"],
@@ -156,7 +166,7 @@ test("the shared footer destinations resolve and unavailable policies are explic
     await expect(page.locator(target).first()).toBeVisible();
     if (["/terms", "/privacy", "/refund-policy"].includes(path))
       await expect(page.getByRole("main").getByText(/is not published yet/)).toBeVisible();
-    await page.goto("/resources");
+    await page.goto("/resources", { waitUntil: "domcontentloaded" });
   }
 });
 
@@ -273,11 +283,11 @@ test("featured guides keep editorial order, stable thumbnails and keyboard artic
   await expect(first).toContainText("1 min read");
   await first.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(entries[0].title);
-  await expect(page.getByText(/Hardware · 1 min read/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Engineering Project Guides" })).toHaveAttribute(
-    "href",
-    "/resources/guides?discipline=hardware",
-  );
+  await expect(page.locator("article header").getByText(/Guide · Hardware/)).toBeVisible();
+  await expect(page.locator("article header").getByText(/1 min read/)).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Project Guides" }),
+  ).toHaveAttribute("href", "/resources/guides?discipline=hardware");
   expect(await timeOrigin(page)).toBe(origin);
   await page.goBack();
   await expect(links).toHaveCount(3);
@@ -613,7 +623,7 @@ test("three project discipline cards stay aligned across screen sizes and suppor
   await page.keyboard.press("Shift+Tab");
   const origin = await timeOrigin(page);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Engineering Project Guides");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Project Guides");
   await expect(page).toHaveURL(/\/resources\/guides\?discipline=hardware$/);
   expect(await timeOrigin(page)).toBe(origin);
 });
@@ -745,7 +755,7 @@ test("desktop Resources is one direct link to the hub", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resources & Support");
   await expect(resources).toHaveAttribute("aria-current", "page");
   await navigationCards(page).getByRole("link", { name: "Contact Support Contact us" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contact support");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contact Support");
   await expect(resources).toHaveAttribute("aria-current", "location");
   expect(await timeOrigin(page)).toBe(origin);
   await page.goBack();
@@ -773,17 +783,27 @@ test("resource navigation cards open all four destinations in the same document"
   await expect(cards.getByRole("link")).toHaveCount(4);
 
   for (const [name, slug, heading, kind] of [
-    ["Project Guides Browse guides", "guides", "Engineering Project Guides", "guide"],
-    ["Documentation View documentation", "docs", "Documentation Library", "doc"],
-    ["Help Center Get help", "help", "Help Center & Buyer FAQs", "help"],
-    ["Contact Support Contact us", "support", "Contact support", ""],
+    ["Project Guides Browse guides", "guides", "Project Guides", "guide"],
+    ["Documentation View documentation", "docs", "Documentation", "doc"],
+    ["Help Center Get help", "help", "Help Center", "help"],
+    ["Contact Support Contact us", "support", "Contact Support", ""],
   ]) {
     const card = cards.getByRole("link", { name, exact: true });
     await expect(card).toHaveAttribute("href", "/resources/" + slug);
     await card.getByRole("heading").click();
     await expect(page).toHaveURL(new RegExp("/resources/" + slug + "$"));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
-    if (kind) {
+    if (kind === "help") {
+      await expect.poll(() => kinds.at(-1)).toBe("help");
+      const firstTitle = starter.find((entry) => entry.kind === "help")!.title;
+      const results = page.getByRole("region", { name: "Resource results" });
+      const trigger = results.getByRole("button", { name: new RegExp(firstTitle) });
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      await expect(
+        results.getByRole("link", { name: `Read full article: ${firstTitle}` }),
+      ).toBeVisible();
+    } else if (kind) {
       await expect.poll(() => kinds.at(-1)).toBe(kind);
       await expect(
         page
@@ -885,7 +905,7 @@ test("resource navigation cards have one named tab stop and fit each layout", as
     await expect(card).toHaveCSS("outline-offset", "2px");
   }
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contact support");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contact Support");
   await expect(page.getByRole("main")).toBeFocused();
   expect(await timeOrigin(page)).toBe(origin);
 });
@@ -1070,7 +1090,7 @@ test("order support opens contact and returns guests to their own tickets after 
     await expect(contact).toHaveAttribute("href", "/resources/support");
     await contact.click();
     await expect(page).toHaveURL(/\/resources\/support$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contact support");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contact Support");
     expect(await timeOrigin(page)).toBe(origin);
     await page.goBack();
     const track = panel.getByRole("link", { name: "Track existing ticket" });
@@ -1277,7 +1297,7 @@ test.describe("touch navigation", () => {
       .getByText("Find answers about orders, downloads, accounts, and projects.")
       .tap();
     await expect(page).toHaveURL(/\/resources\/help$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help Center & Buyer FAQs");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help Center");
     expect(await timeOrigin(page)).toBe(origin);
   });
 
@@ -1309,4 +1329,135 @@ test("ticket detail requires sign-in and preserves the return destination", asyn
   await page.goto(path);
   await expect(page).toHaveURL(/\/login\?next=/);
   expect(new URL(page.url()).searchParams.get("next")).toBe(path);
+});
+
+test("Resources IA workflow navigates cleanly from hub to Project Guides topics, Documentation disciplines, and Help Center topics", async ({
+  page,
+}) => {
+  await page.route(searchUrl, (route) => {
+    const body = route.request().postDataJSON();
+    return route.fulfill({
+      json: starter.filter((entry) => {
+        if (body.entry_kind && entry.kind !== body.entry_kind) return false;
+        if (body.entry_discipline && entry.discipline !== body.entry_discipline) return false;
+        if (body.entry_topic && entry.help_topic !== body.entry_topic) return false;
+        if (
+          body.entry_guide_topic &&
+          (entry as ResourceSummary & { guide_topic?: string }).guide_topic !==
+            body.entry_guide_topic
+        ) {
+          return false;
+        }
+        if (
+          body.entry_doc_topic &&
+          (entry as ResourceSummary & { doc_topic?: string }).doc_topic !== body.entry_doc_topic
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/resources");
+  const origin = await timeOrigin(page);
+
+  await navigationCards(page).getByRole("link", { name: "Project Guides Browse guides" }).click();
+  await expect(page).toHaveURL(/\/resources\/guides$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Project Guides");
+
+  const spotlight = page.getByRole("region", {
+    name: "How to choose the right engineering project",
+  });
+  await expect(spotlight).toBeVisible();
+  await expect(spotlight.getByRole("img", { name: /ESP32/ })).toBeVisible();
+
+  const topicsNav = page.getByRole("navigation", { name: "Browse topics" });
+  await topicsNav.getByRole("link", { name: /Buying & delivery/ }).click();
+  await expect(page).toHaveURL(/\/resources\/guides\?topic=buying$/);
+  await expect(
+    page
+      .getByRole("region", { name: "Resource results" })
+      .getByRole("link", { name: /Digital files or hardware kit\?/ }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: /Digital files or hardware kit\?/ }).click();
+  await expect(page).toHaveURL(/\/resources\/guides\/digital-files-or-hardware-kit$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Digital files or hardware kit?",
+  );
+
+  // Navigate back to Hub via breadcrumb -> Documentation -> Hardware / Software / Hybrid
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Resources" })
+    .click();
+  await navigationCards(page)
+    .getByRole("link", { name: /Documentation/ })
+    .click();
+  await expect(page).toHaveURL(/\/resources\/docs$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Documentation");
+
+  const docEssentials = page.getByRole("region", { name: "Start with the essentials" });
+  await expect(docEssentials.getByRole("link", { name: /Before you begin/ })).toBeVisible();
+  await expect(
+    docEssentials.getByRole("link", { name: /Understanding project files/ }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("navigation", { name: "Documentation disciplines" })
+    .getByRole("link", { name: "Hardware", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/resources\/docs\?discipline=hardware$/);
+  await expect(
+    page
+      .getByRole("region", { name: "Resource results" })
+      .getByRole("link", { name: /Hardware project setup checklist/ }),
+  ).toBeVisible();
+
+  // Check Documentation topic filtering
+  await page
+    .getByRole("navigation", { name: "Documentation disciplines" })
+    .getByRole("link", { name: "All documentation", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/resources\/docs$/);
+  await page
+    .getByRole("navigation", { name: "Documentation topics" })
+    .getByRole("link", { name: /Files & formats/ })
+    .click();
+  await expect(page).toHaveURL(/\/resources\/docs\?topic=files-formats$/);
+  await expect(
+    page
+      .getByRole("region", { name: "Resource results" })
+      .getByRole("link", { name: /Project file structure and formats/ }),
+  ).toBeVisible();
+
+  // Check mobile reflow on Project Guides and Documentation while preserving SPA state
+  expect(await timeOrigin(page)).toBe(origin);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/resources/guides");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Project Guides");
+
+  await page.goto("/resources/docs");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Documentation");
+
+  await page.goto("/resources/help");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help Center");
+  await expect(page.getByRole("region", { name: "What do you need help with?" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Need help with an order?" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Helpful resources" })).toBeVisible();
+
+  await page.goto("/resources/support");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contact Support");
+  await expect(
+    page
+      .getByRole("complementary", { name: "Support options" })
+      .getByRole("link", { name: "Track a ticket" }),
+  ).toHaveAttribute("href", "/account/support/tickets");
+  await expect(page.getByRole("region", { name: "How support works" })).toBeVisible();
 });

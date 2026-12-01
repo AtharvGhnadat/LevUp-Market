@@ -4,9 +4,17 @@ import { Field, SettingsForm } from "@/components/workspace/SettingsForm";
 import {
   disciplineLabel,
   disciplines,
+  docTopicLabel,
+  docTopics,
+  guideTopicLabel,
+  guideTopics,
   helpTopicLabel,
   idPattern,
   kindLabel,
+  readDocTopic,
+  readGuideTopic,
+  type DocTopic,
+  type GuideTopic,
   type HelpTopic,
   type KnowledgeEntry,
   type ResourceKind,
@@ -117,6 +125,9 @@ function EditorialForm({
           kind,
           discipline: disciplines.find((discipline) => discipline === value("discipline")) ?? null,
           help_topic: kind === "help" ? ((value("help_topic") || null) as HelpTopic | null) : null,
+          guide_topic:
+            kind === "guide" ? (readGuideTopic(value("guide_topic")) as GuideTopic | null) : null,
+          doc_topic: kind === "doc" ? (readDocTopic(value("doc_topic")) as DocTopic | null) : null,
           title: value("title"),
           summary: value("summary"),
           body: value("body"),
@@ -158,21 +169,57 @@ function EditorialForm({
             </select>
           </label>
         ) : (
-          <label className="field-label">
-            Discipline
-            <select
-              name="discipline"
-              defaultValue={entry?.discipline ?? ""}
-              className="workspace-input"
-            >
-              <option value="">General</option>
-              {disciplines.map((discipline) => (
-                <option key={discipline} value={discipline}>
-                  {disciplineLabel[discipline]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <label className="field-label">
+              Discipline
+              <select
+                name="discipline"
+                defaultValue={entry?.discipline ?? ""}
+                className="workspace-input"
+              >
+                <option value="">General</option>
+                {disciplines.map((discipline) => (
+                  <option key={discipline} value={discipline}>
+                    {disciplineLabel[discipline]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {kind === "guide" && (
+              <label className="field-label sm:col-span-2">
+                Guide topic
+                <select
+                  name="guide_topic"
+                  defaultValue={entry?.guide_topic ?? ""}
+                  className="workspace-input"
+                >
+                  <option value="">Auto / General</option>
+                  {guideTopics.map((topic) => (
+                    <option key={topic} value={topic}>
+                      {guideTopicLabel[topic]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {kind === "doc" && (
+              <label className="field-label sm:col-span-2">
+                Documentation topic
+                <select
+                  name="doc_topic"
+                  defaultValue={entry?.doc_topic ?? ""}
+                  className="workspace-input"
+                >
+                  <option value="">Auto / General</option>
+                  {docTopics.map((topic) => (
+                    <option key={topic} value={topic}>
+                      {docTopicLabel[topic]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
         )}
       </div>
       <Field

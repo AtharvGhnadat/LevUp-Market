@@ -1,15 +1,23 @@
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import {
   disciplines,
+  docTopics,
+  guideTopics,
   helpTopicLabel,
+  helpTopics,
   idPattern,
   kindLabel,
   knowledgeHref,
+  readDocTopic,
+  readGuideTopic,
+  readHelpTopic,
   slugPattern,
 } from "./model";
 import { estimateReadingMinutes } from "./reading-time";
 import type {
   Discipline,
+  DocTopic,
+  GuideTopic,
   HelpTopic,
   KnowledgeEntry,
   KnowledgeFilters,
@@ -17,7 +25,8 @@ import type {
   ResourceSummary,
 } from "./model";
 
-const fields = "id,slug,kind,discipline,help_topic,title,summary,body,published,updated_at";
+const fields =
+  "id,slug,kind,discipline,help_topic,guide_topic,doc_topic,title,summary,body,published,updated_at";
 const preview =
   import.meta.env.DEV && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const unavailableSchema = (code: string) => ["PGRST202", "PGRST205", "42P01"].includes(code);
@@ -46,7 +55,12 @@ async function previewEntries(signal?: AbortSignal) {
     });
     if (!response.ok) throw new Error("Unable to load the local resource preview.");
     return (await response.json()) as Array<
-      ResourceSummary & { body: string; help_topic?: HelpTopic }
+      ResourceSummary & {
+        body: string;
+        help_topic?: HelpTopic;
+        guide_topic?: GuideTopic;
+        doc_topic?: DocTopic;
+      }
     >;
   }
   throw new Error("Resources are temporarily unavailable.");
@@ -60,19 +74,97 @@ function knowledgeSearchError(code: string) {
   );
 }
 
+const slugGuideTopicFallback: Record<string, GuideTopic> = {
+  "choose-an-engineering-project": "choosing",
+  "understanding-pro-elite-ultimate-editions": "choosing",
+  "check-requirements-before-buying": "choosing",
+  "digital-files-or-hardware-kit": "buying",
+  "how-custom-modifications-work": "buying",
+  "downloading-your-project-files": "files",
+  "sensor-integration": "getting-started",
+  "development-environment": "getting-started",
+  "integrate-a-hybrid-build": "getting-started",
+  "esp32-first-flash-setup": "getting-started",
+  "troubleshooting-power-and-serial-checks": "troubleshooting",
+  "troubleshooting-build-and-upload-errors": "troubleshooting",
+};
+
+export function resolveGuideTopic(
+  slug: string,
+  guideTopic?: string | null,
+  discipline?: Discipline | null,
+): GuideTopic {
+  const parsed = readGuideTopic(guideTopic ?? null);
+  if (parsed) return parsed;
+  if (Object.prototype.hasOwnProperty.call(slugGuideTopicFallback, slug)) {
+    return slugGuideTopicFallback[slug]!;
+  }
+  return discipline ? "getting-started" : "choosing";
+}
+
+const slugDocTopicFallback: Record<string, DocTopic> = {
+  "before-you-begin": "getting-started",
+  "understanding-project-files": "getting-started",
+  "hardware-setup-checklist": "hardware-setup",
+  "esp32-hardware-setup": "hardware-setup",
+  "software-configuration": "software-environment",
+  "arduino-ide-and-toolchain-setup": "software-environment",
+  "software-dependencies-and-versions": "software-environment",
+  "system-commissioning": "hybrid-integration",
+  "project-file-structure-and-formats": "files-formats",
+  "common-flashing-and-connection-issues": "troubleshooting",
+};
+
+export function resolveDocTopic(
+  slug: string,
+  docTopic?: string | null,
+  discipline?: Discipline | null,
+): DocTopic {
+  const parsed = readDocTopic(docTopic ?? null);
+  if (parsed) return parsed;
+  if (Object.prototype.hasOwnProperty.call(slugDocTopicFallback, slug)) {
+    return slugDocTopicFallback[slug]!;
+  }
+  if (discipline === "hardware") return "hardware-setup";
+  if (discipline === "software") return "software-environment";
+  if (discipline === "hybrid") return "hybrid-integration";
+  return "getting-started";
+}
+
 export async function searchKnowledge(filters: KnowledgeFilters, signal?: AbortSignal) {
   let entries: ResourceSummary[] | undefined;
   let local = false;
   if (isSupabaseConfigured() || !preview) {
-    const request = getSupabaseClient().rpc("search_knowledge", {
+    const rpcPayload: Record<string, unknown> = {
       term: filters.term,
       entry_kind: filters.kind,
       entry_discipline: filters.discipline,
       page_number: filters.page,
       entry_topic: filters.helpTopic,
-    });
-    const result = await (signal ? request.abortSignal(signal) : request);
+    };
+    if (filters.guideTopic) rpcPayload.entry_guide_topic = filters.guideTopic;
+    if (filters.docTopic) rpcPayload.entry_doc_topic = filters.docTopic;
+    let request = getSupabaseClient().rpc("search_knowledge", rpcPayload);
+    let result = await (signal ? request.abortSignal(signal) : request);
     signal?.throwIfAborted();
+    if (result.error?.code === "PGRST202" && (filters.guideTopic || filters.docTopic)) {
+      delete rpcPayload.entry_guide_topic;
+      delete rpcPayload.entry_doc_topic;
+      request = getSupabaseClient().rpc("search_knowledge", rpcPayload);
+      result = await (signal ? request.abortSignal(signal) : request);
+      signal?.throwIfAborted();
+      if (!result.error && Array.isArray(result.data)) {
+        result.data = (result.data as ResourceSummary[]).filter((entry) => {
+          if (filters.guideTopic) {
+            return resolveGuideTopic(entry.slug, null, entry.discipline) === filters.guideTopic;
+          }
+          if (filters.docTopic) {
+            return resolveDocTopic(entry.slug, null, entry.discipline) === filters.docTopic;
+          }
+          return true;
+        });
+      }
+    }
     if (result.error && (!preview || !unavailableSchema(result.error.code))) {
       throw knowledgeSearchError(result.error.code);
     }
@@ -88,10 +180,20 @@ export async function searchKnowledge(filters: KnowledgeFilters, signal?: AbortS
         const text = [entry.title, entry.summary, entry.body, entry.discipline]
           .join(" ")
           .toLowerCase();
+        const guideTopic =
+          entry.kind === "guide"
+            ? resolveGuideTopic(entry.slug, entry.guide_topic, entry.discipline)
+            : null;
+        const docTopic =
+          entry.kind === "doc"
+            ? resolveDocTopic(entry.slug, entry.doc_topic, entry.discipline)
+            : null;
         return (
           (!filters.kind || entry.kind === filters.kind) &&
           (!filters.discipline || entry.discipline === filters.discipline) &&
           (!filters.helpTopic || entry.help_topic === filters.helpTopic) &&
+          (!filters.guideTopic || guideTopic === filters.guideTopic) &&
+          (!filters.docTopic || docTopic === filters.docTopic) &&
           words.every((word) => text.includes(word))
         );
       })
@@ -100,6 +202,287 @@ export async function searchKnowledge(filters: KnowledgeFilters, signal?: AbortS
   return {
     entries: entries.slice(0, pageSize),
     more: entries.length > pageSize && filters.page < 100,
+    local,
+  };
+}
+
+export type GuideCatalogEntry = ResourceSummary & {
+  id: string;
+  topic: GuideTopic;
+  readingMinutes: number | null;
+};
+
+export type GuideCatalog = {
+  entries: GuideCatalogEntry[];
+  spotlight: GuideCatalogEntry | null;
+  topicCounts: Record<GuideTopic, number>;
+  totalCount: number;
+  local: boolean;
+};
+
+export type DocCatalogEntry = ResourceSummary & {
+  id: string;
+  topic: DocTopic;
+  readingMinutes: number | null;
+};
+
+export type DocCatalog = {
+  entries: DocCatalogEntry[];
+  essentials: DocCatalogEntry[];
+  topicCounts: Record<DocTopic, number>;
+  totalCount: number;
+  local: boolean;
+};
+
+export type HelpCatalogEntry = ResourceSummary & {
+  id: string;
+  body: string;
+  topic: HelpTopic;
+  readingMinutes: number | null;
+};
+
+export type HelpCatalog = {
+  entries: HelpCatalogEntry[];
+  topicCounts: Record<HelpTopic, number>;
+  totalCount: number;
+  local: boolean;
+};
+
+type CatalogRow = Pick<
+  KnowledgeEntry,
+  "id" | "slug" | "kind" | "discipline" | "title" | "summary" | "body" | "published"
+> & {
+  guide_topic?: string | null;
+  doc_topic?: string | null;
+  help_topic?: string | null;
+};
+
+const slugHelpTopicFallback: Record<string, HelpTopic> = {
+  "accessing-project-files": "files",
+  "troubleshoot-a-download": "files",
+  "what-a-package-includes": "purchases",
+  "delivery-and-tracking": "delivery",
+  "request-a-project-change": "changes",
+  "contact-technical-support": "technical",
+  "recover-account-access": "account",
+};
+
+const curatedHelpOrder = [
+  "accessing-project-files",
+  "delivery-and-tracking",
+  "what-a-package-includes",
+  "request-a-project-change",
+  "troubleshoot-a-download",
+  "contact-technical-support",
+  "recover-account-access",
+] as const;
+
+export function resolveHelpTopic(slug: string, helpTopic?: string | null): HelpTopic {
+  const parsed = readHelpTopic(helpTopic ?? null);
+  if (parsed) return parsed;
+  if (Object.prototype.hasOwnProperty.call(slugHelpTopicFallback, slug)) {
+    return slugHelpTopicFallback[slug]!;
+  }
+  return "purchases";
+}
+
+async function loadPublishedCatalogRows(
+  kind: ResourceKind,
+  topicColumn: "guide_topic" | "doc_topic" | "help_topic",
+  errorMessage: string,
+  signal?: AbortSignal,
+): Promise<{ rows: CatalogRow[]; local: boolean }> {
+  let rows: CatalogRow[] | undefined;
+  let local = false;
+
+  if (isSupabaseConfigured() || !preview) {
+    const query = getSupabaseClient()
+      .from("knowledge_entries")
+      .select(`id,slug,kind,discipline,${topicColumn},title,summary,body,published`)
+      .eq("published", true)
+      .eq("kind", kind)
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: true });
+    let result = await (signal ? query.abortSignal(signal) : query).returns<CatalogRow[]>();
+    signal?.throwIfAborted();
+    if (result.error && ["42703", "PGRST204"].includes(result.error.code)) {
+      const legacyQuery = getSupabaseClient()
+        .from("knowledge_entries")
+        .select("id,slug,kind,discipline,title,summary,body,published")
+        .eq("published", true)
+        .eq("kind", kind)
+        .order("updated_at", { ascending: false })
+        .order("id", { ascending: true });
+      result = await (signal ? legacyQuery.abortSignal(signal) : legacyQuery).returns<
+        CatalogRow[]
+      >();
+      signal?.throwIfAborted();
+    }
+    if (!result.error && Array.isArray(result.data)) {
+      rows = result.data.filter(
+        (row) =>
+          row.published !== false &&
+          row.kind === kind &&
+          typeof row.slug === "string" &&
+          row.slug.length <= 80 &&
+          slugPattern.test(row.slug),
+      );
+    } else if (result.error && (!preview || !unavailableSchema(result.error.code))) {
+      throw new Error(errorMessage);
+    }
+  }
+
+  if (!rows) {
+    local = true;
+    const entries = await previewEntries(signal);
+    rows = entries
+      .filter((entry) => entry.kind === kind)
+      .map((entry) => ({
+        ...entry,
+        id: entry.slug,
+        published: true,
+      }));
+  }
+
+  return { rows, local };
+}
+
+export async function loadGuideCatalog(signal?: AbortSignal): Promise<GuideCatalog> {
+  const { rows, local } = await loadPublishedCatalogRows(
+    "guide",
+    "guide_topic",
+    "Project guides are temporarily unavailable.",
+    signal,
+  );
+
+  const catalogEntries: GuideCatalogEntry[] = rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    kind: "guide",
+    discipline: row.discipline ?? null,
+    title: row.title,
+    summary: row.summary,
+    topic: resolveGuideTopic(row.slug, row.guide_topic, row.discipline),
+    readingMinutes: estimateReadingMinutes(row.body),
+  }));
+
+  const topicCounts: Record<GuideTopic, number> = {
+    choosing: 0,
+    buying: 0,
+    files: 0,
+    "getting-started": 0,
+    troubleshooting: 0,
+  };
+  for (const topic of guideTopics) {
+    topicCounts[topic] = catalogEntries.filter((entry) => entry.topic === topic).length;
+  }
+
+  const spotlight =
+    catalogEntries.find((entry) => entry.slug === "choose-an-engineering-project") ??
+    catalogEntries.find((entry) => entry.topic === "choosing") ??
+    catalogEntries[0] ??
+    null;
+
+  return {
+    entries: catalogEntries,
+    spotlight,
+    topicCounts,
+    totalCount: catalogEntries.length,
+    local,
+  };
+}
+
+export async function loadDocCatalog(signal?: AbortSignal): Promise<DocCatalog> {
+  const { rows, local } = await loadPublishedCatalogRows(
+    "doc",
+    "doc_topic",
+    "Documentation is temporarily unavailable.",
+    signal,
+  );
+
+  const catalogEntries: DocCatalogEntry[] = rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    kind: "doc",
+    discipline: row.discipline ?? null,
+    title: row.title,
+    summary: row.summary,
+    topic: resolveDocTopic(row.slug, row.doc_topic, row.discipline),
+    readingMinutes: estimateReadingMinutes(row.body),
+  }));
+
+  const topicCounts: Record<DocTopic, number> = {
+    "getting-started": 0,
+    "hardware-setup": 0,
+    "software-environment": 0,
+    "hybrid-integration": 0,
+    "files-formats": 0,
+    troubleshooting: 0,
+  };
+  for (const topic of docTopics) {
+    topicCounts[topic] = catalogEntries.filter((entry) => entry.topic === topic).length;
+  }
+
+  const essentialSlugs = ["before-you-begin", "understanding-project-files"];
+  const essentials = essentialSlugs.flatMap((slug) => {
+    const match = catalogEntries.find((entry) => entry.slug === slug);
+    return match ? [match] : [];
+  });
+
+  return {
+    entries: catalogEntries,
+    essentials,
+    topicCounts,
+    totalCount: catalogEntries.length,
+    local,
+  };
+}
+
+export async function loadHelpCatalog(signal?: AbortSignal): Promise<HelpCatalog> {
+  const { rows, local } = await loadPublishedCatalogRows(
+    "help",
+    "help_topic",
+    "Help articles are temporarily unavailable.",
+    signal,
+  );
+
+  const catalogEntries: HelpCatalogEntry[] = rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    kind: "help",
+    discipline: row.discipline ?? null,
+    title: row.title,
+    summary: row.summary,
+    body: row.body,
+    topic: resolveHelpTopic(row.slug, row.help_topic),
+    readingMinutes: estimateReadingMinutes(row.body),
+  }));
+
+  catalogEntries.sort((a, b) => {
+    const aIdx = curatedHelpOrder.indexOf(a.slug as (typeof curatedHelpOrder)[number]);
+    const bIdx = curatedHelpOrder.indexOf(b.slug as (typeof curatedHelpOrder)[number]);
+    if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+    if (aIdx !== -1) return -1;
+    if (bIdx !== -1) return 1;
+    return 0;
+  });
+
+  const topicCounts: Record<HelpTopic, number> = {
+    purchases: 0,
+    files: 0,
+    delivery: 0,
+    changes: 0,
+    technical: 0,
+    account: 0,
+  };
+  for (const topic of helpTopics) {
+    topicCounts[topic] = catalogEntries.filter((entry) => entry.topic === topic).length;
+  }
+
+  return {
+    entries: catalogEntries,
+    topicCounts,
+    totalCount: catalogEntries.length,
     local,
   };
 }
@@ -264,13 +647,22 @@ export async function loadPublishedFaqs(topic: HelpTopic | null, signal: AbortSi
 export function loadKnowledge(kind: ResourceKind, slug: string) {
   return async () => {
     if (isSupabaseConfigured() || !preview) {
-      const result = await getSupabaseClient()
+      let result = await getSupabaseClient()
         .from("knowledge_entries")
         .select(fields)
         .eq("kind", kind)
         .eq("slug", slug)
         .eq("published", true)
         .maybeSingle<KnowledgeEntry>();
+      if (result.error && ["42703", "PGRST204"].includes(result.error.code)) {
+        result = await getSupabaseClient()
+          .from("knowledge_entries")
+          .select("id,slug,kind,discipline,help_topic,title,summary,body,published,updated_at")
+          .eq("kind", kind)
+          .eq("slug", slug)
+          .eq("published", true)
+          .maybeSingle<KnowledgeEntry>();
+      }
       if (!result.error) return { entry: result.data, local: false };
       if (!preview || !unavailableSchema(result.error.code))
         throw new Error("Unable to load this resource.");
@@ -279,7 +671,15 @@ export function loadKnowledge(kind: ResourceKind, slug: string) {
       (entry) => entry.kind === kind && entry.slug === slug,
     );
     const entry = row
-      ? { ...row, help_topic: row.help_topic ?? null, id: "", published: true, updated_at: "" }
+      ? {
+          ...row,
+          help_topic: row.help_topic ?? null,
+          guide_topic: row.guide_topic ?? null,
+          doc_topic: row.doc_topic ?? null,
+          id: "",
+          published: true,
+          updated_at: "",
+        }
       : null;
     return { entry, local: true };
   };

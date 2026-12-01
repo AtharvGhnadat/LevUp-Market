@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { disciplines, filterHref, readKnowledgeFilters, resourceLibraryRoutes } from "./model";
+import {
+  disciplines,
+  docTopics,
+  filterHref,
+  guideTopics,
+  readKnowledgeFilters,
+  resourceLibraryRoutes,
+} from "./model";
 
 describe("resource discipline filters", () => {
   it.each(disciplines)(
@@ -15,6 +22,32 @@ describe("resource discipline filters", () => {
       );
     },
   );
+
+  it.each(guideTopics)("round-trips guide topic %s cleanly", (topic) => {
+    const filters = readKnowledgeFilters(new URLSearchParams({ topic }), "guide");
+    expect(filters).toMatchObject({ kind: "guide", guideTopic: topic, helpTopic: null });
+    expect(filterHref(resourceLibraryRoutes.guide, filters)).toBe(
+      `/resources/guides?topic=${topic}`,
+    );
+  });
+
+  it("ignores unknown guide topics cleanly", () => {
+    const filters = readKnowledgeFilters(new URLSearchParams({ topic: "unknown" }), "guide");
+    expect(filters.guideTopic).toBeNull();
+    expect(filterHref(resourceLibraryRoutes.guide, filters)).toBe("/resources/guides");
+  });
+
+  it.each(docTopics)("round-trips documentation topic %s cleanly", (topic) => {
+    const filters = readKnowledgeFilters(new URLSearchParams({ topic }), "doc");
+    expect(filters).toMatchObject({ kind: "doc", docTopic: topic, guideTopic: null });
+    expect(filterHref(resourceLibraryRoutes.doc, filters)).toBe(`/resources/docs?topic=${topic}`);
+  });
+
+  it("ignores unknown documentation topics cleanly", () => {
+    const filters = readKnowledgeFilters(new URLSearchParams({ topic: "bogus" }), "doc");
+    expect(filters.docTopic).toBeNull();
+    expect(filterHref(resourceLibraryRoutes.doc, filters)).toBe("/resources/docs");
+  });
 
   it.each(["robotics", "Hardware", "hardware/software", " "])(
     "ignores the unsupported discipline %j and resets pagination",

@@ -1,8 +1,8 @@
-import { useRef, useState, type FormEvent } from "react";
+import { ArrowRight, Paperclip } from "lucide-react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { safeAuthDestination } from "@/auth/auth-navigation";
 import { discardAuthSession } from "@/auth/verify-session";
 import { ResourceLink } from "@/components/layout/ResourceLink";
-import { Field } from "@/components/workspace/SettingsForm";
 import { getSupabaseClient } from "@/lib/supabase";
 import { ticketPath } from "@/resources/model";
 import { navigateResource } from "@/resources/navigation";
@@ -27,7 +27,36 @@ type Draft = {
 // Keep an interrupted attempt in memory so only the same signed-in account can resume it.
 let interrupted: Draft | undefined;
 
-export function SupportRequestForm({ owner, search }: { owner: string; search: string }) {
+const inputControl =
+  "mt-1.5 block min-h-11 w-full min-w-0 rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm sm:text-[0.9375rem] font-normal text-alloy placeholder:text-muted/75 transition-colors duration-150 focus:border-volt-text";
+
+function RequiredLabel({ htmlFor, label }: { htmlFor: string; label: string }) {
+  return (
+    <div className="flex items-center gap-1 text-sm font-semibold text-alloy">
+      <label htmlFor={htmlFor}>{label}</label>
+      <span aria-hidden="true" className="text-volt-text">
+        *
+      </span>
+    </div>
+  );
+}
+
+export function SupportRequestForm({
+  owner,
+  ownerEmail,
+  search,
+}: {
+  owner: string;
+  ownerEmail?: string;
+  search: string;
+}) {
+  const fieldId = useId();
+  const topicId = `${fieldId}-topic`;
+  const orderId = `${fieldId}-order`;
+  const projectId = `${fieldId}-project`;
+  const subjectId = `${fieldId}-subject`;
+  const bodyId = `${fieldId}-body`;
+  const attachmentId = `${fieldId}-attachment`;
   const params = new URLSearchParams(search);
   const initialOrder = params.get("order");
   const [draft] = useState(() => {
@@ -36,6 +65,7 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
   const [requestId] = useState(() => draft?.key ?? crypto.randomUUID());
   const [order, setOrder] = useState(draft?.fields.order ?? initialOrder ?? "");
   const [project, setProject] = useState(draft?.fields.project ?? "");
+  const [attachedName, setAttachedName] = useState("");
   const [feedback, setFeedback] = useState<{ message: string; signIn?: boolean }>();
   const [savedTicket, setSavedTicket] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -136,15 +166,18 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
 
   if (savedTicket)
     return (
-      <section className="settings-form" aria-labelledby="support-saved-title">
-        <h2 id="support-saved-title" className="font-display text-lg font-bold">
+      <section
+        className="rounded-xl border border-line bg-white p-5 sm:p-7"
+        aria-labelledby="support-saved-title"
+      >
+        <h2 id="support-saved-title" className="font-display text-lg font-bold text-alloy">
           Ticket created
         </h2>
-        <p className="mt-2 text-sm" role="status">
+        <p className="mt-2 text-sm text-muted" role="status">
           We couldn’t confirm the attachment. Open the ticket to check its files and upload it there
           if needed.
         </p>
-        <ResourceLink className="workspace-link mt-2" href={savedTicket}>
+        <ResourceLink className="workspace-link mt-3" href={savedTicket}>
           Open ticket
         </ResourceLink>
       </section>
@@ -152,20 +185,36 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
 
   return (
     <form
-      className="settings-form min-w-0"
+      className="min-w-0 rounded-xl border border-line bg-white p-5 sm:p-7"
       onSubmit={(event) => void submit(event)}
       aria-busy={pending}
     >
       <fieldset className="min-w-0 space-y-4" disabled={pending}>
-        <legend className="mb-4 font-display text-lg font-bold">New support request</legend>
+        <legend className="w-full font-display text-xl font-bold tracking-tight text-alloy">
+          Submit a support request
+        </legend>
+        <div className="!mt-1 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4 text-xs text-muted">
+          <p>
+            Fields marked <span className="font-semibold text-volt-text">*</span> are required
+          </p>
+          {ownerEmail && <p className="font-mono text-xs text-alloy-soft">Account: {ownerEmail}</p>}
+        </div>
+
         {draft && (
-          <p className="text-sm text-muted">
+          <p className="rounded-lg border border-line bg-mineral px-3 py-2 text-sm text-alloy-soft">
             Your request details were restored. Add the attachment again if needed.
           </p>
         )}
-        <label className="field-label">
-          Issue category
-          <select name="topic" required className="workspace-input" defaultValue={defaultTopic}>
+
+        <div className="min-w-0">
+          <RequiredLabel htmlFor={topicId} label="Issue category" />
+          <select
+            id={topicId}
+            name="topic"
+            required
+            className={inputControl}
+            defaultValue={defaultTopic}
+          >
             <option value="" disabled>
               Choose a category
             </option>
@@ -173,33 +222,17 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
               <option key={category}>{category}</option>
             ))}
           </select>
-        </label>
-        <Field
-          label="Subject"
-          name="subject"
-          required
-          minLength={3}
-          maxLength={120}
-          defaultValue={defaultSubject}
-        />
-        <label className="field-label">
-          Issue description
-          <textarea
-            name="body"
-            className="workspace-input"
-            rows={4}
-            required
-            minLength={10}
-            maxLength={2000}
-            defaultValue={draft?.fields.description}
-          />
-        </label>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <label className="field-label min-w-0">
-            Related order (optional)
+        </div>
+
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor={orderId} className="field-label">
+              Related order (optional)
+            </label>
             <select
+              id={orderId}
               name="order"
-              className="workspace-input w-full min-w-0"
+              className={inputControl}
               value={selectedOrder}
               disabled={!availableOrders.length}
               onChange={(event) => {
@@ -214,12 +247,15 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
                 </option>
               ))}
             </select>
-          </label>
-          <label className="field-label min-w-0">
-            Related purchased project (optional)
+          </div>
+          <div className="min-w-0">
+            <label htmlFor={projectId} className="field-label">
+              Related purchased project (optional)
+            </label>
             <select
+              id={projectId}
               name="project"
-              className="workspace-input w-full min-w-0"
+              className={inputControl}
               value={projects.has(project) ? project : ""}
               disabled={!projects.size}
               onChange={(event) => setProject(event.target.value)}
@@ -231,8 +267,9 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         </div>
+
         {orders.state.status === "loading" && (
           <p className="text-sm text-muted" role="status">
             Loading your orders…
@@ -251,22 +288,76 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
             The preselected order is unavailable. Choose one of your orders or continue without it.
           </p>
         )}
-        <label className="field-label min-w-0">
-          Attachment (optional)
+
+        <div className="min-w-0">
+          <RequiredLabel htmlFor={subjectId} label="Subject" />
           <input
-            className="workspace-input w-full min-w-0"
-            name="attachment"
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg"
-            aria-describedby="support-attachment-help"
+            id={subjectId}
+            name="subject"
+            type="text"
+            required
+            minLength={3}
+            maxLength={120}
+            defaultValue={defaultSubject}
+            placeholder="Briefly describe your issue"
+            className={inputControl}
           />
-          <span id="support-attachment-help" className="text-sm font-normal text-muted">
-            PDF, PNG, or JPEG, up to 5 MB.
-          </span>
-        </label>
+        </div>
+
+        <div className="min-w-0">
+          <RequiredLabel htmlFor={bodyId} label="Issue description" />
+          <textarea
+            id={bodyId}
+            name="body"
+            className={inputControl}
+            rows={4}
+            required
+            minLength={10}
+            maxLength={2000}
+            placeholder="Include relevant details so we can assist you"
+            defaultValue={draft?.fields.description}
+          />
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor={attachmentId} className="field-label">
+            Attachment (optional)
+          </label>
+          <div className="mt-1.5 rounded-lg border border-dashed border-line bg-mineral/50 p-3.5 transition-colors hover:border-alloy/40">
+            <div className="flex items-start gap-3">
+              <Paperclip
+                size={18}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0 text-muted"
+              />
+              <div className="min-w-0 flex-1">
+                <input
+                  id={attachmentId}
+                  className="block w-full cursor-pointer text-xs font-medium text-alloy file:me-3 file:cursor-pointer file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-alloy hover:file:bg-mineral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action"
+                  name="attachment"
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg"
+                  aria-describedby="support-attachment-help"
+                  onChange={(event) => {
+                    setAttachedName(event.currentTarget.files?.[0]?.name ?? "");
+                  }}
+                />
+                <p id="support-attachment-help" className="mt-1.5 text-xs font-normal text-muted">
+                  {attachedName ? `Selected: ${attachedName} · ` : ""}PDF, PNG, or JPEG, up to 5 MB.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-muted">
+          Do not include passwords, payment card details, or private keys.
+        </p>
       </fieldset>
+
       {feedback && (
-        <div className="form-error mt-3" role="alert">
+        <div className="form-error mt-4" role="alert">
           <p>{feedback.message}</p>
           {feedback.signIn && (
             <ResourceLink
@@ -290,12 +381,14 @@ export function SupportRequestForm({ owner, search }: { owner: string; search: s
           )}
         </div>
       )}
+
       <button
         type="submit"
-        className="mt-4 min-h-11 rounded-md bg-alloy px-4 text-sm font-semibold text-white hover:bg-alloy-soft disabled:opacity-60"
+        className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-volt-action px-5 text-sm font-semibold text-white hover:bg-volt-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action disabled:opacity-60 motion-safe:transition-colors motion-safe:duration-150"
         disabled={pending || (Boolean(order) && orders.state.status === "loading")}
       >
-        {pending ? "Sending request…" : "Send request"}
+        <span>{pending ? "Sending request…" : "Send request"}</span>
+        <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </form>
   );

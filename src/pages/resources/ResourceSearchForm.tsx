@@ -132,6 +132,14 @@ export function ResourceSearchForm({ path, filters }: { path: string; filters: K
     }
   }
 
+  const isGuide = filters.kind === "guide";
+  const placeholderText = hub
+    ? fieldLabel + "…"
+    : isGuide
+      ? "Search project guides"
+      : isHelp
+        ? "Search help articles or describe an issue"
+        : "Search documentation and technical topics";
   return (
     <form
       ref={form}
@@ -145,81 +153,88 @@ export function ResourceSearchForm({ path, filters }: { path: string; filters: K
         "relative",
         hub
           ? "mx-auto mt-5 flex max-w-3xl flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1.5"
-          : "my-5 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-mineral-deep p-3 sm:p-4",
+          : "mt-6 mb-4 flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-white p-1.5 focus-within:border-alloy/45 motion-safe:transition-colors motion-safe:duration-150",
       )}
     >
-      {hub && <Search size={18} aria-hidden="true" className="ms-2 shrink-0 text-alloy" />}
-      <div className={hub ? "min-w-24 flex-1" : "min-w-36 flex-1 basis-44"}>
-        <label htmlFor="resource-query" className={hub ? "sr-only" : "text-sm font-semibold"}>
-          {fieldLabel}
-        </label>
-        <input
-          id="resource-query"
-          name="q"
-          type="search"
-          role="combobox"
-          autoComplete="off"
-          aria-autocomplete="list"
-          aria-expanded={expanded}
-          aria-controls={expanded ? listId : undefined}
-          aria-activedescendant={selected ? listId + "-" + active : undefined}
-          value={input}
-          maxLength={120}
-          placeholder={hub ? fieldLabel + "…" : undefined}
-          onChange={(event) => {
-            setInput(event.target.value);
-            setOpen(true);
-            setActive(-1);
-          }}
-          onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={() => setComposing(false)}
-          onKeyDown={keyDown}
-          onFocus={() => {
-            if (term !== filters.term) setOpen(true);
-          }}
-          className={
-            hub
-              ? "h-10 w-full rounded-md px-2 text-base outline-offset-0"
-              : "workspace-input mt-1 bg-white"
-          }
-        />
-      </div>
-      {!hub && (
-        <label className="min-w-36 flex-1 text-sm font-semibold sm:max-w-48">
-          {isHelp ? "Topic" : "Discipline"}
-          <select
-            name={filterName}
-            value={filter}
-            className="workspace-input mt-1 bg-white"
-            onChange={(event) => {
-              setFilter(event.target.value);
-              setActive(-1);
-            }}
-          >
-            <option value="">{isHelp ? "All topics" : "All disciplines"}</option>
-            {isHelp
-              ? Object.entries(helpTopicLabel).map(([option, label]) => (
-                  <option key={option} value={option}>
-                    {label}
-                  </option>
-                ))
-              : disciplines.map((option) => (
-                  <option key={option} value={option}>
-                    {disciplineLabel[option]}
-                  </option>
-                ))}
-          </select>
-        </label>
-      )}
-      <button
+      <div
         className={
-          hub
-            ? "min-h-10 rounded-md bg-alloy px-4 text-sm font-semibold text-white hover:bg-alloy/90 sm:px-6"
-            : "inline-flex min-h-11 items-center gap-2 rounded-md bg-alloy px-4 text-sm font-semibold text-white"
+          hub ? "flex min-w-24 flex-1 items-center" : "flex min-w-0 flex-1 basis-52 items-center"
         }
       >
-        {!hub && <Search size={16} aria-hidden="true" />}Search
-      </button>
+        <Search
+          size={18}
+          strokeWidth={hub ? 1.75 : 1.5}
+          aria-hidden="true"
+          className={cn("ms-2 shrink-0", hub ? "text-alloy" : "text-muted")}
+        />
+        <div className="min-w-0 flex-1">
+          <label htmlFor="resource-query" className="sr-only">
+            {fieldLabel}
+          </label>
+          <input
+            id="resource-query"
+            name="q"
+            type="search"
+            role="combobox"
+            autoComplete="off"
+            aria-autocomplete="list"
+            aria-expanded={expanded}
+            aria-controls={expanded ? listId : undefined}
+            aria-activedescendant={selected ? listId + "-" + active : undefined}
+            value={input}
+            maxLength={120}
+            placeholder={placeholderText}
+            onChange={(event) => {
+              setInput(event.target.value);
+              setOpen(true);
+              setActive(-1);
+            }}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
+            onKeyDown={keyDown}
+            onFocus={() => {
+              if (term !== filters.term) setOpen(true);
+            }}
+            className="h-10 w-full rounded-md bg-transparent px-2 text-sm text-alloy placeholder:text-muted/85 focus:outline-none sm:text-base"
+          />
+        </div>
+      </div>
+      {!hub ? (
+        <div className="flex w-full items-center justify-between gap-2 border-t border-line pt-1.5 sm:w-auto sm:justify-start sm:border-t-0 sm:pt-0">
+          <label className="flex min-w-0 flex-1 items-center sm:flex-none sm:border-s sm:border-line sm:ps-2">
+            <span className="sr-only">{isHelp ? "Topic" : "Discipline"}</span>
+            <select
+              name={filterName}
+              value={filter}
+              className="h-10 w-full max-w-full rounded-md bg-transparent px-2 text-sm font-medium text-alloy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action sm:w-auto"
+              onChange={(event) => {
+                setFilter(event.target.value);
+                setActive(-1);
+              }}
+            >
+              <option value="">{isHelp ? "All topics" : "All disciplines"}</option>
+              {isHelp
+                ? Object.entries(helpTopicLabel).map(([option, label]) => (
+                    <option key={option} value={option}>
+                      {label}
+                    </option>
+                  ))
+                : disciplines.map((option) => (
+                    <option key={option} value={option}>
+                      {disciplineLabel[option]}
+                    </option>
+                  ))}
+            </select>
+          </label>
+          <button className="min-h-10 shrink-0 rounded-md bg-alloy px-4 text-sm font-semibold text-white hover:bg-alloy-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-safe:transition-colors motion-safe:duration-150 sm:px-5">
+            Search
+          </button>
+        </div>
+      ) : (
+        <button className="min-h-10 rounded-md bg-alloy px-4 text-sm font-semibold text-white hover:bg-alloy-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-action motion-safe:transition-colors motion-safe:duration-150 sm:px-6">
+          Search
+        </button>
+      )}
       {showing && (
         <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-line bg-white shadow-card">
           <p
