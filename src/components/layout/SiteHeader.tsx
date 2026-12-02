@@ -1,14 +1,17 @@
 import { Menu, ShoppingCart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/auth/auth-context";
+import { useUnreadReplies } from "@/workspace/use-unread-replies";
 import { Logo } from "@/components/brand/Logo";
-import { primaryNav } from "@/data/navigation";
+import { primaryNav, primaryNavCurrent } from "@/data/navigation";
 import { cn } from "@/lib/cn";
 import { to } from "@/lib/routes";
 import { useCart } from "@/state/cart";
 import { AccountNavigation } from "./AccountNavigation";
 import { HeaderSearch } from "./HeaderSearch";
 import { MobileMenu } from "./MobileMenu";
-import { NavDropdown } from "./NavDropdown";
+import { resourceNavCurrent } from "@/resources/navigation";
+import { ResourceLink } from "./ResourceLink";
 import { SearchDialog } from "./SearchDialog";
 
 const desktopNavigation = "(min-width: 75rem)";
@@ -29,6 +32,9 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const menuDialog = useRef<HTMLDialogElement>(null);
   const { count } = useCart();
+  const { state } = useAuth();
+  const customer = state.status === "signed-in" ? state.user : undefined;
+  const unread = useUnreadReplies(customer?.id);
   const currentHref = currentPath === "/" && fragment ? `/${fragment}` : currentPath;
 
   function openSearch() {
@@ -86,30 +92,45 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-mineral">
-      <div className="mx-auto flex min-h-16 w-full max-w-[1348px] items-center justify-between px-[clamp(0.25rem,calc((100%_-_18.5rem)/2),0.5rem)] py-2 min-[360px]:gap-1 min-[360px]:px-4 sm:px-8 min-[75rem]:min-h-[4.5rem] min-[75rem]:gap-6">
+    <header className="market-header">
+      <div className="market-bar">
         <Logo />
 
         <nav aria-label="Primary" className="hidden shrink-0 min-[75rem]:block">
-          <ul className="flex items-center gap-1 xl:gap-3">
-            <li>
-              <NavDropdown currentPath={currentPath} />
-            </li>
+          <ul className="market-primary">
             {primaryNav.map(({ label, href }) => (
               <li key={href}>
                 <a
                   href={to(href)}
-                  aria-current={currentHref === href ? "page" : undefined}
+                  aria-current={primaryNavCurrent(href, currentHref)}
                   className="nav-site-link"
                 >
                   {label}
                 </a>
               </li>
             ))}
+            <li>
+              <ResourceLink
+                href="/resources"
+                className="nav-site-link"
+                aria-current={resourceNavCurrent(currentPath)}
+              >
+                Resources
+              </ResourceLink>
+            </li>
+            <li>
+              <a
+                href={to("/about")}
+                className="nav-site-link"
+                aria-current={currentPath === "/about" ? "page" : undefined}
+              >
+                About
+              </a>
+            </li>
           </ul>
         </nav>
 
-        <div className="ml-auto flex min-w-0 shrink-0 items-center min-[75rem]:gap-2">
+        <div className="market-tools">
           <HeaderSearch ref={searchTrigger} onOpen={openSearch} />
           <a
             href={to("/cart")}
@@ -122,16 +143,13 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
           >
             <ShoppingCart aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
             {count > 0 && (
-              <span
-                aria-hidden="true"
-                className="absolute end-0.5 top-0.5 min-w-4 rounded-xs bg-mineral-deep px-0.5 text-center font-mono text-xs font-medium leading-4 text-alloy tabular-nums"
-              >
+              <span aria-hidden="true" className="cart-count">
                 {count}
               </span>
             )}
           </a>
-          <div className="hidden min-[75rem]:flex min-[75rem]:min-w-52 min-[75rem]:justify-end">
-            <AccountNavigation currentPath={currentPath} />
+          <div className="market-account-slot">
+            <AccountNavigation currentPath={currentPath} unread={unread} />
           </div>
           <button
             ref={menuTrigger}
@@ -143,7 +161,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
             aria-controls="mobile-menu"
             className="nav-icon-control min-[75rem]:hidden"
           >
-            <Menu aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+            <Menu aria-hidden="true" className="size-5" strokeWidth={1.75} />
           </button>
         </div>
       </div>

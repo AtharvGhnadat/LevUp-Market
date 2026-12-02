@@ -1,13 +1,23 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { recordAuthTiming } from "@/auth/auth-timing";
 import { logger } from "@/lib/logger";
+import { requestDeadline } from "./request-deadline";
 import { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from "./supabase-config";
 
 export { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from "./supabase-config";
 
-let clientInstance: SupabaseClient | null = null;
+type ClientCache = { client?: SupabaseClient };
+const cacheKey = Symbol.for("levup.supabase.browser-client");
+const browserScope =
+  import.meta.env.DEV && typeof window !== "undefined"
+    ? (window as Window & { [cacheKey]?: ClientCache })
+    : undefined;
+// Vite can load multiple versions of this module in the same document.
+const cache: ClientCache = browserScope ? (browserScope[cacheKey] ??= {}) : {};
+const authRequestTimeoutMs = 12_000;
 
 export function resetSupabaseClientForTesting(): void {
-  clientInstance = null;
+  delete cache.client;
 }
 
 /**
@@ -16,8 +26,8 @@ export function resetSupabaseClientForTesting(): void {
  * Fails closed if credentials are not configured.
  */
 export function getSupabaseClient(): SupabaseClient {
-  if (clientInstance) {
-    return clientInstance;
+  if (cache.client) {
+    return cache.client;
   }
 
   const url = getSupabaseUrl();
@@ -45,7 +55,20 @@ export function getSupabaseClient(): SupabaseClient {
     );
   }
 
-  clientInstance = createClient(url, key, {
+  const started = performance.now();
+  const authUrl = `${url.replace(/\/+$/, "")}/auth/v1/`;
+  cache.client = createClient(url, key, {
+    global: {
+      fetch: (input, options) => {
+        const href = input instanceof Request ? input.url : String(input);
+        if (!href.startsWith(authUrl)) return fetch(input, options);
+        const signal = options?.signal ?? (input instanceof Request ? input.signal : undefined);
+        return fetch(input, {
+          ...options,
+          signal: requestDeadline(authRequestTimeoutMs, signal),
+        });
+      },
+    },
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -53,8 +76,9 @@ export function getSupabaseClient(): SupabaseClient {
       detectSessionInUrl: false,
     },
   });
+  recordAuthTiming("client.initialize", started);
 
-  return clientInstance;
+  return cache.client;
 }
 
 /**

@@ -1,12 +1,29 @@
 # Version History & Post-Remediation Milestone Mapping — LevUp Projects
 
-**Document Status:** Pre-release (No Git SemVer tags created yet)  
-**Last Updated:** 2026-11-18
+**Document Status:** Pre-release
+
+**Last Updated:** 2026-11-29
 
 > [!IMPORTANT]
-> No SemVer Git tags have been created or pushed yet. All entries below reflect verified local/remote commit milestones and **proposed** post-cleanup tag candidates for review only.
+> Local checkpoint tags document development progress. Historical and public release tags below remain proposals.
 
 ---
+
+## Unreleased customer workspace
+
+The feature branch `feat/customer-workspace-rebuild` starts at the customer authentication commit `0a1f6fc`. It stacks above the catalog-first navigation commit `335a451`. The workspace migration, responsive header, authentication pages, student settings and QA evidence belong to the same unreleased change. This entry records branch ancestry. Release and tag decisions remain pending. [Workspace implementation record](../07-testing/CUSTOMER_WORKSPACE_REBUILD.md)
+
+## Storefront and workspace checkpoint
+
+`checkpoint/v0.5.0-dev.1` records the 2026-11-24 snapshot of `feat/customer-workspace-rebuild` immediately before the Resources & Support implementation. Its parent is `3477896`. The tag covers the catalog, account access and navigation, custom briefs and PDF receipts, notifications, About page, and Resources prototype. `git rev-parse checkpoint/v0.5.0-dev.1^{commit}` resolves the exact snapshot. [Checkpoint changes](../../CHANGELOG.md#050-dev1---2026-11-24)
+
+## Resources and Support checkpoint
+
+`checkpoint/v0.5.0-dev.2` records the 2026-11-24 Resources and Support implementation on `feat/customer-workspace-rebuild`. It follows `dcf755c`, the pre-hub checkpoint. It includes the responsive hub, publication and search, buyer and staff tickets, and migration `20261124123749_resources_support.sql` with private file access through the Edge Function. Hosted rollout and acceptance are tracked in the operations guide. [Checkpoint changes](../../CHANGELOG.md#050-dev2---2026-11-24) · [Operations guide](../08-operations/RESOURCES_SUPPORT.md)
+
+## Product Details, Resources Phase 8, and Auth Polish checkpoint
+
+`checkpoint/v0.5.0-dev.3` (`package.json` `0.5.0-dev.3`) records the 2026-11-29 snapshot on `feat/customer-workspace-rebuild` stacked on `13822a6` (`checkpoint/v0.5.0-dev.2`). It delivers DB-backed Product Details (`20261129000001_product_details_architecture.sql`, `Pro/Elite/Ultimate` packages, separated delivery selection, `project-files` Edge Function signed deliverable delivery, vertical left gallery rail, sticky hero gallery paired with Buyer Assurance, and animated left sticky details dock), Resources Phase 8 (`RESOURCES_PRODUCT_READINESS.md`), and Google/PKCE auth lifecycle verification. Local checks verified `prettier --check .`, `tsc --noEmit`, `eslint` (`0` errors), Vite production build, `98/98` Chromium Playwright tests across 11 specs, and `148/149` Vitest tests (`1` pre-existing expired `2026-11-18` TTL draft fixture in `src/custom-project/custom-project-state.test.ts`). Hosted staging acceptance, Cashfree credential rotation, and legal policy publishing remain pending before `main` merge tagging. [Checkpoint changes](../../CHANGELOG.md#050-dev3---2026-11-29) · [Product Details readiness](../07-testing/PRODUCT_DETAILS_READINESS.md)
 
 ## 1. Verified Commit History (Post-Remediation)
 

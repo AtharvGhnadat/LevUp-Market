@@ -70,4 +70,29 @@ describe("Cart Context & State", () => {
     expect(result.current.has("esp32-smart-irrigation")).toBe(false);
     expect(result.current.has("ai-object-detection-yolo")).toBe(true);
   });
+
+  it("persists separate package edition, delivery method, fee, and estimate snapshots", () => {
+    const { result } = renderHook(() => useCart(), { wrapper });
+
+    act(() => {
+      result.current.add("esp32-smart-irrigation-controller", "ESP32 Smart Irrigation Controller", {
+        packageId: "11000001-0000-4000-8000-000000000002",
+        packageName: "Elite",
+        deliveryMethod: "hybrid",
+        deliveryMethodLabel: "Digital deliverables + Hardware kit",
+        deliveryEstimate: "Digital: instant · Hardware kit: 3–5 business days",
+        requiresShippingAddress: true,
+        packagePrice: 449900,
+        deliveryFeePaise: 240000,
+        configurationTotal: 689900,
+      });
+    });
+
+    expect(result.current.items[0].configuration).toMatchObject({
+      packageName: "Elite",
+      deliveryMethod: "hybrid",
+      deliveryFeePaise: 240000,
+      configurationTotal: 689900,
+    });
+  });
 });

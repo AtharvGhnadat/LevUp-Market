@@ -1,22 +1,57 @@
-import { SearchX } from "lucide-react";
+import { CircleAlert, Package, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
-export function CatalogEmptyState({ onClear }: { onClear: () => void }) {
+const messages = {
+  empty: {
+    icon: Package,
+    title: "No projects are currently listed",
+    detail: "Published projects will appear here as they become available.",
+  },
+  filtered: {
+    icon: SearchX,
+    title: "No projects match your search",
+    detail: "Try a different keyword or remove a filter.",
+    action: "Clear search and filters",
+  },
+  error: {
+    icon: CircleAlert,
+    title: "The catalog couldn’t load",
+    detail: "Try refreshing the listings.",
+    action: "Try again",
+  },
+} as const;
+
+export function CatalogStatus({
+  kind,
+  onAction,
+}: {
+  kind: keyof typeof messages;
+  onAction: () => void;
+}) {
+  const message = messages[kind];
+  const Icon = message.icon;
   return (
-    <div className="rounded-md border border-dashed border-ink/25 bg-white px-6 py-16 text-center">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-paper-deep text-copper-ink">
-        <SearchX aria-hidden="true" className="h-6 w-6" />
+    <div
+      className="rounded-lg border border-line bg-white px-4 py-9 text-center sm:py-12"
+      role={kind === "error" ? "alert" : undefined}
+    >
+      <span className="mx-auto grid size-11 place-items-center rounded-md bg-mineral text-alloy">
+        <Icon aria-hidden="true" className="size-5" strokeWidth={1.6} />
       </span>
-      <h2 className="mt-5 font-display text-xl font-extrabold text-ink">
-        No projects match these filters
+      <h2 className="mt-3 font-display text-xl font-extrabold text-alloy sm:text-2xl">
+        {message.title}
       </h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-        Remove a filter, broaden the price range, or submit your requirements for a custom
-        quotation.
-      </p>
-      <Button onClick={onClear} variant="outline" size="md" className="mt-6">
-        Clear search and filters
-      </Button>
+      <p className="mt-2 text-sm text-muted">{message.detail}</p>
+      {"action" in message && (
+        <Button
+          onClick={onAction}
+          variant="outline"
+          size="md"
+          className="mt-4 min-h-11 motion-reduce:transition-none motion-reduce:active:scale-100"
+        >
+          {message.action}
+        </Button>
+      )}
     </div>
   );
 }
@@ -24,17 +59,23 @@ export function CatalogEmptyState({ onClear }: { onClear: () => void }) {
 export function CatalogLoadingState({ view }: { view: "grid" | "list" }) {
   return (
     <div
-      className={view === "grid" ? "grid gap-5 md:grid-cols-2 xl:grid-cols-3" : "space-y-5"}
+      className={view === "grid" ? "catalog-grid" : "catalog-list"}
       aria-label="Loading projects"
       aria-busy="true"
     >
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="overflow-hidden rounded-md border border-line bg-white">
-          <div className="aspect-[16/10] animate-pulse bg-paper-deep" />
-          <div className="space-y-3 p-5">
-            <div className="h-3 w-1/3 animate-pulse rounded bg-paper-deep" />
-            <div className="h-5 w-4/5 animate-pulse rounded bg-paper-deep" />
-            <div className="h-14 animate-pulse rounded bg-paper-deep" />
+        <div
+          key={index}
+          className="catalog-card overflow-hidden rounded-lg border border-line bg-white"
+          aria-hidden="true"
+        >
+          <figure className="loading-placeholder aspect-4/3" />
+          <div className="space-y-3 p-4">
+            <div className="loading-placeholder h-3 w-1/3 rounded" />
+            <div className="loading-placeholder h-8 w-4/5 rounded" />
+            <div className="loading-placeholder h-8 rounded" />
+            <div className="loading-placeholder h-5 w-2/5 rounded" />
+            <div className="h-10 border-t border-line" />
           </div>
         </div>
       ))}

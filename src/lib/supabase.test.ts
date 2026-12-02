@@ -77,4 +77,15 @@ describe("Supabase Client Provider", () => {
     expect(typeof clientA.from).toBe("function");
     expect(typeof clientA.auth.getSession).toBe("function");
   });
+
+  it("reuses the same browser client when Vite reevaluates the module", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://synthetic-test-project.supabase.co");
+    vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_synthetic_anon_token");
+
+    const original = getSupabaseClient();
+    vi.resetModules();
+    const updatedModule = await import("./supabase");
+
+    expect(updatedModule.getSupabaseClient()).toBe(original);
+  });
 });

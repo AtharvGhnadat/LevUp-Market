@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
+import { setRecoverySession } from "./auth-navigation";
+import { timeAuthOperation } from "./auth-timing";
+import { discardAuthSession, readSessionId, requireCustomerSession } from "./verify-session";
 import { to } from "@/lib/routes";
 
 type Mode = "confirmation" | "recovery";
-type LinkState = { status: "checking" | "invalid" } | { status: "ready"; userId: string };
+type LinkState =
+  | { status: "checking" | "invalid" }
+  | { status: "ready"; userId: string; sessionId: string | null };
 
-async function verifyLink(code: string, mode: Mode): Promise<LinkState> {
+async function verifyLink(
+  code: string,
+  flowId: string | undefined,
+  mode: Mode,
+): Promise<LinkState> {
   if (!code || code.length > 2048) return { status: "invalid" };
   try {
     const auth = getSupabaseClient().auth;
@@ -13,35 +22,39 @@ async function verifyLink(code: string, mode: Mode): Promise<LinkState> {
     const {
       data: { subscription },
     } = auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY") recoveryToken = session?.access_token;
+      if (event !== "PASSWORD_RECOVERY" || !session) return;
+      recoveryToken = session.access_token;
+      const sessionId = readSessionId(session);
+      if (sessionId) setRecoverySession(sessionId);
     });
-    const { data, error } = await auth
-      .exchangeCodeForSession(code)
-      .finally(() => subscription.unsubscribe());
+    const { data, error } = await timeAuthOperation("link.exchange", () =>
+      auth.exchangeCodeForSession(code, flowId === undefined ? undefined : { flowId }),
+    ).finally(() => subscription.unsubscribe());
     if (error || !data.session) return { status: "invalid" };
-    if ((recoveryToken === data.session.access_token) !== (mode === "recovery")) {
-      await auth.signOut({ scope: "local" });
+    const recovery = recoveryToken === data.session.access_token;
+    const sessionId = readSessionId(data.session);
+    if (recovery !== (mode === "recovery") || (recovery && !sessionId)) {
+      await discardAuthSession(auth, data.session);
       return { status: "invalid" };
     }
-    const verified = await auth.getUser(data.session.access_token);
-    if (
-      verified.error ||
-      !verified.data.user?.email_confirmed_at ||
-      verified.data.user.is_anonymous
-    ) {
-      await auth.signOut({ scope: "local" });
-      return { status: "invalid" };
-    }
-    return { status: "ready", userId: verified.data.user.id };
+    const user = await requireCustomerSession(auth, data.session);
+    return {
+      status: "ready",
+      userId: user.id,
+      sessionId,
+    };
   } catch {
     return { status: "invalid" };
   }
 }
 
 export function useAuthLink(mode: Mode, redirect?: () => void) {
-  const [code] = useState(() => {
+  const [{ code, flowId }] = useState(() => {
     const query = new URLSearchParams(window.location.search);
-    return query.has("error") || query.has("error_code") ? "" : (query.get("code") ?? "");
+    return {
+      code: query.has("error") || query.has("error_code") ? "" : (query.get("code") ?? ""),
+      flowId: query.get("sb_flow_id") ?? undefined,
+    };
   });
   const [state, setState] = useState<LinkState>({ status: "checking" });
   const operation = useRef<Promise<LinkState> | null>(null);
@@ -49,7 +62,7 @@ export function useAuthLink(mode: Mode, redirect?: () => void) {
   useEffect(() => {
     const path = mode === "recovery" ? "/reset-password" : "/auth/callback";
     window.history.replaceState(null, "", to(path));
-    operation.current ??= verifyLink(code, mode);
+    operation.current ??= verifyLink(code, flowId, mode);
     let active = true;
     void operation.current.then((result) => {
       if (!active) return;
@@ -59,7 +72,7 @@ export function useAuthLink(mode: Mode, redirect?: () => void) {
     return () => {
       active = false;
     };
-  }, [code, mode, redirect]);
+  }, [code, flowId, mode, redirect]);
 
   return state;
 }

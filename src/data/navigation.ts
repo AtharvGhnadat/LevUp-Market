@@ -2,14 +2,6 @@ import { categories } from "./categories";
 
 export type NavLink = { label: string; href: string };
 
-/** Routes follow the PRD route inventory (section 10) where one exists. */
-export const resourceLinks: NavLink[] = [
-  { label: "Project Guidelines", href: "/resources/project-guidelines" },
-  { label: "Technical Articles", href: "/resources/articles" },
-  { label: "FAQs", href: "/faq" },
-  { label: "Support Center", href: "/contact" },
-];
-
 export const allProjectsLink: NavLink = { label: "All projects", href: "/projects" };
 
 export const projectCategoryLinks = categories.map(({ slug, name }) => ({
@@ -18,17 +10,18 @@ export const projectCategoryLinks = categories.map(({ slug, name }) => ({
   href: `/projects?category=${slug}`,
 }));
 
+export const howItWorksHref = "/#how-it-works";
+
 export const primaryNav: NavLink[] = [
+  { label: "Projects", href: allProjectsLink.href },
   { label: "Custom development", href: "/custom-project" },
-  { label: "How it works", href: "/#how-it-works" },
+  { label: "How it works", href: howItWorksHref },
 ];
 
-export function currentProjectLink(path: string, search: string): string | undefined {
-  if (path !== allProjectsLink.href) return;
-  const category = new URLSearchParams(search).get("category");
-  return category
-    ? projectCategoryLinks.find(({ slug }) => slug === category)?.href
-    : allProjectsLink.href;
+export function primaryNavCurrent(href: string, currentHref: string) {
+  if (href === currentHref) return "page";
+  if (href === allProjectsLink.href && currentHref.startsWith(href + "/")) return "location";
+  return undefined;
 }
 
 export const footerGroups: Array<{ title: string; links: NavLink[] }> = [
@@ -36,30 +29,34 @@ export const footerGroups: Array<{ title: string; links: NavLink[] }> = [
     title: "Explore",
     links: [
       { label: "All Projects", href: "/projects" },
-      { label: "Categories", href: "/#categories" },
-      { label: "Custom Projects", href: "/custom-project" },
-      { label: "How It Works", href: "/how-it-works" },
-      { label: "Pricing & Packages", href: "/pricing" },
-    ],
-  },
-  { title: "Resources", links: resourceLinks },
-  {
-    title: "Company",
-    links: [
-      { label: "About LevUp Projects", href: "/about" },
-      { label: "Contact Us", href: "/contact" },
-      { label: "Careers", href: "/careers" },
+      { label: "Project Categories", href: "/#categories" },
+      { label: "Custom Development", href: "/custom-project" },
+      { label: "How It Works", href: howItWorksHref },
     ],
   },
   {
-    title: "Policies",
+    title: "Support",
     links: [
+      { label: "Contact Support", href: "/dashboard/support" },
+      { label: "Resources Hub", href: "/resources" },
+      { label: "Help Center", href: "/resources/help" },
+      { label: "Project Guides", href: "/resources/guides" },
+      { label: "Documentation", href: "/resources/docs" },
+    ],
+  },
+  {
+    title: "Company & Policies",
+    links: [
+      { label: "About LevUp", href: "/about" },
       { label: "Terms of Service", href: "/terms" },
       { label: "Privacy Policy", href: "/privacy" },
-      { label: "Refund & Cancellation", href: "/refund-policy" },
-      { label: "Shipping & Returns", href: "/shipping-policy" },
-      { label: "Project Licensing", href: "/license" },
-      { label: "Academic Use Policy", href: "/academic-use" },
+      { label: "Refund Policy", href: "/refund-policy" },
     ],
   },
+];
+
+export const footerPolicyLinks: NavLink[] = [
+  { label: "Terms of Service", href: "/terms" },
+  { label: "Privacy Policy", href: "/privacy" },
+  { label: "Refund Policy", href: "/refund-policy" },
 ];

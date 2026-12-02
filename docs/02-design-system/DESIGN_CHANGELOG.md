@@ -7,6 +7,66 @@
 
 ## History
 
+### [2026-12-02] Storefront, product details, and About
+
+The header uses direct links with a matching mobile menu. The catalog adjusts card, filter, and page spacing. Product details use a compact gallery and package selector alongside purchase assurance, with responsive sticky section navigation and purchase actions. About adds original hardware illustrations and responsive sections covering the team?s purpose and project disciplines.
+
+### [2026-12-02] Resources
+
+Project Guides, Documentation, and Help Center use dedicated browsing and article layouts. The support entry uses a shorter contact flow and surfaces the signed-in ticket route.
+
+### [2026-12-02] Checkout
+
+Cart, checkout, and payment return use LevUp branding and order summaries. Checkout shows delivery fields for hardware, and the return screen reflects the server?s payment status. Customers can open paid orders and download branded receipts from the workspace.
+
+### [2026-11-29] Product Details storefront & sticky conversion choreography
+
+Redesigned the Product Details page (`/projects/:slug`) into a compact, commercial engineering layout under `checkpoint/v0.5.0-dev.3`:
+
+- **Gallery & sizing:** Vertical left thumbnail rail (`md+`) and mobile horizontal rail paired with a constrained `4:3` `object-contain` stage (`max-w-[34.5rem]` balanced `6 / 6` desktop hero split), hover preview, keyboard arrow switching, touch swipe, fullscreen `1.75x` zoom modal, and adaptive single-photo handling.
+- **Native two-stage sticky flow:** Replaced inner card scrolling with native sticky Hero left gallery paired alongside a taller right `ProductPurchaseCard` + `BuyerAssuranceCard` stack, transitioning cleanly to an animated left `DesktopPurchaseDock` (`280ms cubic-bezier(0.22, 1, 0.36, 1)`) once the Hero Add-to-Cart CTA scrolls past `.market-header`.
+- **Navigation & Unslop pass:** Added a subtle Mineral backdrop on `.market-header` to eliminate top-edge text bleed, fixed deterministic scroll-spy active tab tracking in `SectionStickyNav`, applied one-shot `RevealSection` entrances, consolidated repeated sections into **Deliverables & requirements**, and enforced the `4px` spacing grid and `1.5px` stroke Lucide icons across Mineral `#F1F2EC`, Alloy `#203735`, and Volt `#E56B3F`.
+
+### [2026-11-24] About page purchase guidance
+
+The page opens with a catalog action and a labeled rover illustration. The ready-made and custom paths share one comparison section, and a compact package checklist explains files, hardware, delivery, and support. Phone layouts stack each section in reading order. The shared navigation, custom project banner, and footer remain part of the route.
+
+### [2026-11-23] Custom Development brief
+
+One heading and a short explanation of the quote process lead to the four-step brief. On desktop, the form’s scroll area keeps progress and actions visible. Mobile layouts bring the discipline picker and first question higher on the page and use document scrolling.
+
+The brief has distinct current and completed steps, direct editing of completed steps, required-field indicators, local draft-save feedback, and clearer file and review controls. Short reactions on focus, selection, and step changes follow the reduced-motion preference.
+
+Progress and actions now fit in single-row bars. The progress row uses short visual labels on phones with full accessible names, and PDF download sits in the review or receipt content.
+
+### [2026-11-23] Project catalog and purchase discovery
+
+The desktop catalog uses independently scrolling filter and result panes with fixed search, sorting, and pagination controls. The mobile layout uses page scrolling, a sticky filter and sort row, and a filter drawer. Category and delivery show matching counts, and selected filters can be cleared from the results toolbar.
+
+The card image and title open the project, while the primary action leads to packages, a quote request, or project details as appropriate. Cards show a key deliverable and delivery format. The return link restores the catalog position after browsing a project. Card hover, filtering transitions, and sitewide scrolling respect reduced-motion preferences.
+
+Project-specific images can be supplied as slug-named files in `src/assets/catalog/`. Category images and local preview illustrations remain labeled. The local catalog uses sample prices and a test-order receipt with separate checkout.
+
+### Shared storefront and workspace footer
+
+The Alloy footer opens with the approved brand mark and a drawing-scale rule. Six illustrated catalog links lead directly to filtered engineering disciplines. Explore and Support share the directory, with policy links on the copyright line. The catalog stacks above both link groups on phones.
+
+### About page engineering drawing
+
+The About page pairs a custom exploded sensor-node drawing with two routes into the marketplace: catalog projects and custom briefs. The diagram, its labels and the two route symbols are drawn in SVG and scale with the page.
+
+### [2026-11-19] Sign In and Create Account reference update
+
+The welcome panel now pairs a Manrope heading and curved Volt underline with three reasons to use the customer workspace. A warm white form card sits on the right at desktop widths and comes first on mobile. Both forms keep visible labels, password visibility controls and inline validation. Sign-in can remember an email address on this device. The primary action, icon fields and secondary account link are consistent across both pages.
+
+The previous workbench composition is recorded below. The current layouts and browser captures are documented in the [workspace verification record](../07-testing/CUSTOMER_WORKSPACE_REBUILD.md). Implementation commit `e7086f7`.
+
+### [2026-11-19] Adaptive storefront and customer workspace
+
+The supplied before-and-after reference informed the white inset header, outlined Sign In, Volt Create Account and compact account disclosure. Search and Cart keep their positions through session restoration. The approved LevUp brand component provides the mark and wordmark in both states. About folds into Resources at intermediate desktop widths. On small screens, one drawer holds workspace, account and storefront navigation.
+
+An electronics bench introduces registration and a robotics photograph accompanies sign-in. Both have locally served images, Manrope headings and IBM Plex Sans controls. Recovery keeps its single reading column. A narrow navigation column organizes the six desktop workspace destinations. On phones, a parent breadcrumb and the site drawer leave room for the form. The marked active page, 44px controls and visible save feedback carry across these layouts. [Browser comparisons and page captures](../07-testing/CUSTOMER_WORKSPACE_REBUILD.md)
+
 ### [2026-11-19] Customer authentication
 
 The approved engineering service desk direction puts the form first. Manrope headings and IBM Plex Sans controls sit on Mineral, with short, route-specific guidance on Alloy. Volt marks confirmation and recovery notices.

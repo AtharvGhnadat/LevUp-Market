@@ -1,8 +1,10 @@
 # LevUp Projects — Architecture Overview
 
-**Status:** Baseline documented  
-**Revision:** 1.0.0  
-**Last updated:** 2026-11-17  
+**Status:** Baseline + v0.5.0-dev.3 active architecture documented  
+**Revision:** 1.4.0
+
+**Last updated:** 2026-11-29
+
 **ADR reference:** [ADR-0001](adr/ADR-0001-architecture-baseline.md)
 
 ---
@@ -13,13 +15,15 @@
 Browser
   └── Vite 8 + React 19 SPA
         ├── Custom path-switch router (window.location.pathname)
-        ├── Tailwind CSS v4 design system
-        ├── Static TypeScript data files (catalog, categories, project details)
-        ├── localStorage cart (independent of customer identity)
-        └── One customer auth provider using Supabase Auth
+        ├── Tailwind CSS v4 design system (Mineral / Alloy / Volt)
+        ├── Database-backed catalog, Product Details & Resources repositories (with dev local fallback)
+        ├── localStorage cart preserving package + delivery snapshots (validated server-side at checkout)
+        ├── Shared Supabase Auth provider (email/password + Google via Firebase token exchange)
+        ├── Protected workspace & support desk → Supabase PostgreSQL RLS policies
+        └── Private Supabase Storage buckets (`project-deliverables`, `resource-files`) via Edge Functions
 ```
 
-The public storefront is a Vite SPA. Supabase Auth owns email and password identity, verification, recovery and session refresh. The account page displays verified identity from the Auth API. It does not query orders or custom requests. The existing Cashfree gate controls payment availability.
+The public storefront is a Vite SPA. Supabase Auth owns email and password identity, verification, recovery and session refresh. The workspace combines verified identity with private profile, address, order, entitlement, brief, ticket, reply and read-receipt records. A small repository owns the browser queries and their field projections. The authenticated layout handles guards, navigation and page hierarchy. The existing Cashfree gate controls payment availability.
 
 The current account routes use browser SDK storage and PKCE callbacks. The server-rendered session and admin architecture below remains a target. [Customer authentication architecture](../05-security/AUTHENTICATION.md)
 
@@ -79,19 +83,9 @@ The current account routes use browser SDK storage and PKCE callbacks. The serve
 
 ## Data Flow: Purchase
 
-```
-Customer selects package → Add to Cart (client-side preview)
-  → Checkout (Next.js page)
-    → POST /api/orders/create (server: validate, create Supabase order record)
-      → POST to Cashfree API (server: create payment order)
-        → Redirect to Cashfree hosted checkout
-          → Cashfree webhook → POST /api/webhooks/cashfree (server: verify signature)
-            → Update order status in Supabase
-              → Trigger delivery workflow
-```
+The Vite storefront requests a Supabase quote and requires a signed-in buyer before starting an order. The `commerce` Edge Function creates the Cashfree hosted checkout session after Supabase validates and records the quote. The storefront returns to `/checkout/return` and checks the order through the function.
 
-> [!CAUTION]
-> A successful browser redirect from Cashfree does NOT confirm payment. Only a verified webhook with a valid signature confirms a successful payment.
+The signed webhook, server status check, and scheduled reconciliation use verified Cashfree payment data to settle the order. Supabase records payments, fulfillment, entitlements, and receipt metadata. The existing Firebase worker can deliver order notifications. [Cashfree integration](../06-payments/CASHFREE_INTEGRATION.md)
 
 ---
 

@@ -141,6 +141,12 @@ export const deliverableOptions: DeliverableOption[] = [
     classifications: ["software", "hardware", "hybrid"],
   },
   {
+    id: "deployment",
+    label: "Deployment assistance",
+    group: "optional",
+    classifications: ["software", "hybrid"],
+  },
+  {
     id: "walkthrough-session",
     label: "Live Technical Walkthrough & Setup Support",
     group: "optional",
@@ -165,6 +171,24 @@ export type CustomProjectFormState = {
   expectedFunctionality: string;
   techStack: string;
   hardwareSpecs: string;
+  components: string;
+  controllers: string;
+  sensors: string;
+  platform: string;
+  integrations: string;
+  communication: string;
+  intendedUsers: string;
+  referenceUrl: string;
+  hardwareFunction: string;
+  softwareFunction: string;
+  softwareFeatures: string;
+  powerRequirements: string;
+  installationLimitations: string;
+  communicationTechnology: string;
+  timelineChoice: string;
+  projectPurpose: string;
+  additionalInstructions: string;
+  guidance: boolean;
   academicContext: string;
   budgetRange: string;
   targetDeliveryDate: string;
@@ -183,20 +207,19 @@ export type CustomProjectFieldErrors = Partial<
 export const DRAFT_STORAGE_KEY = "levup_custom_project_draft_v1";
 export const MAX_ATTACHMENTS = 5;
 export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
-export const ACCEPTED_ATTACHMENT_EXTENSIONS = [
-  ".pdf",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".zip",
-  ".docx",
-  ".doc",
-  ".txt",
-  ".csv",
-  ".sch",
-  ".step",
-  ".stl",
-];
+export const referenceFileTypes: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".txt": "text/plain",
+  ".csv": "text/csv",
+};
+export const ACCEPTED_ATTACHMENT_EXTENSIONS = Object.keys(referenceFileTypes);
+
+export function referenceFileType(name: string) {
+  return referenceFileTypes[name.slice(name.lastIndexOf(".")).toLowerCase()];
+}
 
 export const emptyCustomProjectForm: CustomProjectFormState = {
   referenceProjectSlug: "",
@@ -208,8 +231,26 @@ export const emptyCustomProjectForm: CustomProjectFormState = {
   expectedFunctionality: "",
   techStack: "",
   hardwareSpecs: "",
+  components: "",
+  controllers: "",
+  sensors: "",
+  platform: "",
+  integrations: "",
+  communication: "",
+  intendedUsers: "",
+  referenceUrl: "",
+  hardwareFunction: "",
+  softwareFunction: "",
+  softwareFeatures: "",
+  powerRequirements: "",
+  installationLimitations: "",
+  communicationTechnology: "",
+  timelineChoice: "",
+  projectPurpose: "",
+  additionalInstructions: "",
+  guidance: false,
   academicContext: "",
-  budgetRange: "",
+  budgetRange: "estimate-requested",
   targetDeliveryDate: "",
   deliverables: ["source-code", "setup-guide"],
   contactName: "",
@@ -250,6 +291,17 @@ export function parseCustomProjectUrlPrefill(search: string): Partial<CustomProj
             ? "hardware"
             : "hybrid";
       patch.techStack = found.technologies.join(", ");
+    } else {
+      const title = params.get("title")?.trim().slice(0, 140);
+      const classification = params.get("classification");
+      if (title) patch.title = `Custom build: ${title}`;
+      if (
+        classification === "software" ||
+        classification === "hardware" ||
+        classification === "hybrid"
+      ) {
+        patch.classification = classification;
+      }
     }
   } else if (categoryParam && categoryOptions.some((c) => c.slug === categoryParam)) {
     patch.category = categoryParam;
@@ -265,12 +317,11 @@ export function validateAttachmentCandidate(
   if (existingCount >= MAX_ATTACHMENTS) {
     return `You can stage up to ${MAX_ATTACHMENTS} reference files per requisition.`;
   }
+  if (file.size === 0) return "Empty reference files cannot be attached.";
   if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
     return `"${file.name}" exceeds the 10 MB per-file limit.`;
   }
-  const lower = file.name.toLowerCase();
-  const hasAllowedExt = ACCEPTED_ATTACHMENT_EXTENSIONS.some((ext) => lower.endsWith(ext));
-  if (!hasAllowedExt) {
+  if (!referenceFileType(file.name)) {
     return `"${file.name}" uses an unsupported file format.`;
   }
   return null;
@@ -291,13 +342,15 @@ export function todayIsoDate(now = new Date()): string {
 
 export const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-export function validateCustomProjectForm(
+export function validateEngineeringBrief(
   state: CustomProjectFormState,
   now = new Date(),
 ): CustomProjectFieldErrors {
   const errors: CustomProjectFieldErrors = {};
 
-  if (state.title.trim().length < 5) {
+  if (state.title.trim().length > 160) {
+    errors.title = "Use 160 characters or fewer for the project title.";
+  } else if (state.title.trim().length < 5) {
     errors.title = "Enter a clear project title (at least 5 characters).";
   }
 
@@ -342,6 +395,90 @@ export function validateCustomProjectForm(
     errors.deliverables = "Select at least one required deliverable.";
   }
 
+  return errors;
+}
+
+export const timelineOptions = [
+  ["flexible", "Flexible"],
+  ["two-weeks", "Within 2 weeks"],
+  ["one-month", "Within 1 month"],
+  ["specific-date", "Specific date"],
+  ["not-sure", "Not sure"],
+] as const;
+
+export const purposeOptions = [
+  "Academic",
+  "Personal",
+  "Research",
+  "Competition",
+  "Business",
+  "Other",
+] as const;
+
+export function validateBriefStep(
+  state: CustomProjectFormState,
+  step: number,
+): CustomProjectFieldErrors {
+  const errors: CustomProjectFieldErrors = {};
+  if (step === 0) {
+    if (state.title.trim().length < 5 || state.title.trim().length > 160)
+      errors.title = "Enter a project title between 5 and 160 characters.";
+    if (!classificationOptions.some(({ value }) => value === state.classification))
+      errors.classification = "Choose a project discipline.";
+    if (state.requirements.trim().length < 10 || state.requirements.trim().length > 3000)
+      errors.requirements = "Describe what you want to build in 10 to 3000 characters.";
+    if (
+      state.expectedFunctionality.trim().length < 5 ||
+      state.expectedFunctionality.trim().length > 3000
+    )
+      errors.expectedFunctionality = "Describe the problem in 5 to 3000 characters.";
+    if (state.referenceUrl) {
+      try {
+        const url = new URL(state.referenceUrl.trim());
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
+          throw new Error();
+      } catch {
+        errors.referenceUrl = "Enter an HTTP or HTTPS reference link.";
+      }
+    }
+  }
+  if (step === 2) {
+    if (!timelineOptions.some(([id]) => id === state.timelineChoice))
+      errors.timelineChoice = "Choose your expected timeline.";
+    if (
+      state.timelineChoice === "specific-date" &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(state.targetDeliveryDate) ||
+        state.targetDeliveryDate < todayIsoDate() ||
+        !Number.isFinite(Date.parse(state.targetDeliveryDate)) ||
+        new Date(state.targetDeliveryDate).toISOString().slice(0, 10) !== state.targetDeliveryDate)
+    ) {
+      errors.targetDeliveryDate = "Choose today or a future date.";
+    }
+    if (!purposeOptions.some((purpose) => purpose === state.projectPurpose))
+      errors.projectPurpose = "Choose what your project is for.";
+  }
+  if (step === 3) {
+    if (state.contactName.trim().length < 2 || state.contactName.trim().length > 100)
+      errors.contactName = "Enter your contact name.";
+    if (state.contactPhone && !/^\+?[0-9][0-9 ()-]{5,23}$/.test(state.contactPhone.trim()))
+      errors.contactPhone = "Enter a valid contact number or leave it blank.";
+  }
+  return errors;
+}
+
+function formatRequirements(fields: [string, string][]) {
+  return (
+    fields
+      .flatMap(([label, value]) => (value.trim() ? [label + ": " + value.trim()] : []))
+      .join("\n") || null
+  );
+}
+
+export function validateCustomProjectForm(
+  state: CustomProjectFormState,
+  now = new Date(),
+): CustomProjectFieldErrors {
+  const errors = validateEngineeringBrief(state, now);
   if (state.contactName.trim().length < 2) {
     errors.contactName = "Enter your full name.";
   }
@@ -403,7 +540,15 @@ export function saveCustomProjectDraft(
   if (!storage) return null;
   try {
     const savedAt = now.toISOString();
-    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, state, savedAt }));
+    const draft = {
+      ...state,
+      contactName: "",
+      contactEmail: "",
+      contactPhone: "",
+      institution: "",
+      accountReference: "",
+    };
+    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, state: draft, savedAt }));
     return savedAt;
   } catch {
     return null;
@@ -419,6 +564,44 @@ export function clearCustomProjectDraft(storage: Pick<Storage, "removeItem"> | n
   }
 }
 
+export function buildWorkspaceBrief(state: CustomProjectFormState, referenceFiles: string[] = []) {
+  const { project } = buildSpecificationExport(state, []);
+  const { title, category, stagedReferenceFiles, ...specification } = project;
+  void stagedReferenceFiles;
+  const hardware = state.classification !== "software";
+  const software = state.classification !== "hardware";
+  return {
+    title,
+    category:
+      category ||
+      classificationOptions.find(({ value }) => value === state.classification)?.label ||
+      state.classification,
+    specification: {
+      ...specification,
+      targetDeliveryDate:
+        state.timelineChoice === "specific-date" ? state.targetDeliveryDate : null,
+      briefDetails: {
+        intendedUsers: state.intendedUsers.trim(),
+        referenceUrl: state.referenceUrl.trim(),
+        referenceFiles,
+        hardwareFunction: hardware ? state.hardwareFunction.trim() : "",
+        softwareFunction: software ? state.softwareFunction.trim() : "",
+        softwareFeatures: software ? state.softwareFeatures.trim() : "",
+        powerRequirements: hardware ? state.powerRequirements.trim() : "",
+        installationLimitations: hardware ? state.installationLimitations.trim() : "",
+        communicationTechnology:
+          state.classification === "hybrid" ? state.communicationTechnology.trim() : "",
+        timelineChoice: state.timelineChoice,
+        projectPurpose: state.projectPurpose,
+        additionalInstructions: state.additionalInstructions.trim(),
+        guidance: state.guidance,
+        contactName: state.contactName.trim(),
+        contactPhone: state.contactPhone.trim(),
+      },
+    },
+  };
+}
+
 export function buildSpecificationExport(
   state: CustomProjectFormState,
   attachments: AttachmentMetadata[],
@@ -427,7 +610,7 @@ export function buildSpecificationExport(
     categoryOptions.find((c) => c.slug === state.category)?.label ?? state.category;
   const budgetLabel =
     budgetRangeOptions.find((b) => b.value === state.budgetRange)?.label ?? state.budgetRange;
-  const deliverableLabels = deliverableOptions
+  const deliverableLabels = eligibleDeliverablesFor(state.classification)
     .filter((d) => state.deliverables.includes(d.id))
     .map((d) => d.label);
 
@@ -444,9 +627,24 @@ export function buildSpecificationExport(
       requestKind: state.requestKind,
       requirements: state.requirements.trim(),
       expectedFunctionality: state.expectedFunctionality.trim(),
-      techStack: state.techStack.trim() || null,
+      techStack:
+        state.classification === "hardware"
+          ? null
+          : formatRequirements([
+              ["Platform", state.platform],
+              ["Technology preferences", state.techStack],
+              ["Integrations", state.integrations],
+              ["Communication", state.classification === "hybrid" ? state.communication : ""],
+            ]),
       hardwareSpecs:
-        state.classification === "software" ? null : state.hardwareSpecs.trim() || null,
+        state.classification === "software"
+          ? null
+          : formatRequirements([
+              ["Specifications", state.hardwareSpecs],
+              ["Components", state.components],
+              ["Controllers", state.controllers],
+              ["Sensors", state.sensors],
+            ]),
       academicContext: state.academicContext.trim() || null,
       budgetRange: budgetLabel,
       targetDeliveryDate: state.targetDeliveryDate,

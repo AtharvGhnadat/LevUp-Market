@@ -1,426 +1,448 @@
 import { ArrowRight, Grid2X2, List, Search, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { loadPublishedCatalog } from "@/catalog/catalog-repository";
+import { readCatalogPosition, rememberCatalogPosition } from "@/catalog/catalog-position";
 import {
   activeFilterCount,
   catalogUrlParams,
   emptyCatalogFilters,
   filterCatalog,
+  hasCatalogFilters,
   parseCatalogUrl,
   sortCatalog,
   type CatalogFilters,
   type CatalogSortValue,
-  type CatalogView,
 } from "@/catalog/catalog-state";
+import { catalogOptions } from "@/catalog/filter-options";
+import { useCatalogQuery } from "@/catalog/use-catalog-query";
 import { ActiveFilterChips } from "@/components/catalog/ActiveFilterChips";
 import { CatalogFilterPanel } from "@/components/catalog/CatalogFilterPanel";
 import { CatalogPagination } from "@/components/catalog/CatalogPagination";
 import { CatalogProjectCard } from "@/components/catalog/CatalogProjectCard";
-import { CatalogEmptyState, CatalogLoadingState } from "@/components/catalog/CatalogStates";
+import { CatalogLoadingState, CatalogStatus } from "@/components/catalog/CatalogStates";
 import { MobileFilterDrawer } from "@/components/catalog/MobileFilterDrawer";
-import { Button, ButtonLink } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { Eyebrow } from "@/components/ui/Eyebrow";
-import { catalogProjects } from "@/data/catalog-projects";
-import { cn } from "@/lib/cn";
 import { to } from "@/lib/routes";
+import "./projects.css";
 
 const PAGE_SIZE = 6;
 
 export function ProjectsPage() {
-  const initial = useMemo(() => parseCatalogUrl(window.location.search), []);
-  const [filters, setFilters] = useState<CatalogFilters>(initial.filters);
-  const [searchInput, setSearchInput] = useState(initial.filters.query);
-  const [sort, setSort] = useState<CatalogSortValue>(initial.sort);
+  const [initial] = useState(() => parseCatalogUrl(window.location.search));
+  const [filters, setFilters] = useState(initial.filters);
+  const [search, setSearch] = useState(initial.filters.query);
+  const [sort, setSort] = useState(initial.sort);
   const [page, setPage] = useState(initial.page);
-  const [view, setView] = useState<CatalogView>(initial.view);
-  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const resultsTopRef = useRef<HTMLDivElement>(null);
-  const loadingTimer = useRef<number | undefined>(undefined);
+  const [view, setView] = useState(initial.view);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [initialPosition] = useState(readCatalogPosition);
+  const pendingPosition = useRef(initialPosition);
+  const { state, retry } = useCatalogQuery(loadPublishedCatalog);
+  const projects = state.status === "ready" ? state.data : null;
+  const available = Boolean(projects?.length);
+  const showFilterRail = available || state.status === "loading";
+  const options = useMemo(() => catalogOptions(projects ?? [], filters), [projects, filters]);
+  const matches = useMemo(
+    () => sortCatalog(filterCatalog(projects ?? [], filters), sort),
+    [projects, filters, sort],
+  );
+  const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageProjects = matches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const filterCount = activeFilterCount(filters);
+
+  useLayoutEffect(() => {
+    const header = document.querySelector(".market-header");
+    const shell = shellRef.current;
+    if (!header || !shell) return;
+    const measure = () => {
+      shell.style.setProperty(
+        "--catalog-header-height",
+        `${header.getBoundingClientRect().height}px`,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
-    const previousTitle = document.title;
+    const oldTitle = document.title;
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    const previousDescription = description?.content;
-    document.title = "Explore Engineering Projects — LevUp Projects";
-    if (description) {
+    const oldDescription = description?.content;
+    document.title = "Engineering Projects | LevUp Projects";
+    if (description)
       description.content =
-        "Search and filter demonstration software, AI, IoT, electronics, robotics, embedded systems and simulation projects from LevUp Projects.";
-    }
+        "Browse the LevUp engineering project catalog by category, delivery, technology and price.";
     return () => {
-      document.title = previousTitle;
-      if (description && previousDescription) description.content = previousDescription;
+      document.title = oldTitle;
+      if (description && oldDescription !== undefined) description.content = oldDescription;
     };
   }, []);
 
-  // Search is intentionally debounced; local card filtering remains fast while
-  // matching the behavior expected from the future server-backed catalog.
   useEffect(() => {
+    if (search === filters.query) return;
     const timer = window.setTimeout(() => {
-      setFilters((current) =>
-        current.query === searchInput ? current : { ...current, query: searchInput },
-      );
+      setFilters((current) => ({ ...current, query: search }));
       setPage(1);
-    }, 280);
+    }, 200);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  const matchingProjects = useMemo(
-    () => sortCatalog(filterCatalog(catalogProjects, filters), sort),
-    [filters, sort],
-  );
-  const pageCount = Math.max(1, Math.ceil(matchingProjects.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount);
-  const pageProjects = matchingProjects.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  }, [search, filters.query]);
 
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+    if (state.status !== "ready") return;
+    const query = catalogUrlParams(filters, sort, currentPage, view).toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${to("/projects")}${query ? `?${query}` : ""}`,
+    );
+  }, [state.status, filters, sort, currentPage, view]);
 
-  useEffect(() => {
-    const params = catalogUrlParams(filters, sort, safePage, view);
-    const query = params.toString();
-    window.history.replaceState(null, "", `${to("/projects")}${query ? `?${query}` : ""}`);
-  }, [filters, sort, safePage, view]);
+  useLayoutEffect(() => {
+    if (state.status === "loading") return;
+    const position = pendingPosition.current;
+    const results = resultsRef.current;
+    pendingPosition.current = null;
+    if (state.status === "ready" && position && results) {
+      window.scrollTo({ top: position.pageScroll, behavior: "instant" });
+      results.scrollTo({ top: position.resultsScroll, behavior: "instant" });
+      results
+        .querySelector<HTMLAnchorElement>(
+          `[data-project-slug="${CSS.escape(position.slug)}"] .catalog-card__title-link`,
+        )
+        ?.focus({ preventScroll: true });
+    } else {
+      results?.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [filters, sort, currentPage, view, state.status]);
 
-  const updateFilters = (next: CatalogFilters) => {
+  function updateFilters(next: CatalogFilters) {
     setFilters(next);
     setPage(1);
-  };
+  }
 
-  const clearAll = () => {
-    setSearchInput("");
-    setFilters({ ...emptyCatalogFilters });
-    setPage(1);
-  };
+  function resetFilters() {
+    updateFilters({ ...emptyCatalogFilters, query: filters.query });
+  }
 
-  const changePage = (nextPage: number) => {
-    window.clearTimeout(loadingTimer.current);
-    setLoading(true);
-    setPage(Math.min(Math.max(nextPage, 1), pageCount));
-    resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    loadingTimer.current = window.setTimeout(() => setLoading(false), 180);
-  };
+  function clearSearchAndFilters() {
+    setSearch("");
+    updateFilters(emptyCatalogFilters);
+  }
 
-  const removeFilter = (key: keyof CatalogFilters, value: string) => {
-    if (key === "customization" || key === "minPrice" || key === "maxPrice") {
-      updateFilters({ ...filters, [key]: key === "customization" ? null : "" });
-      return;
+  function removeFilter(key: keyof CatalogFilters, value: string) {
+    if (key === "query") return;
+    const current = filters[key];
+    const next = Array.isArray(current)
+      ? current.filter((item) => item !== value)
+      : key === "customization"
+        ? null
+        : "";
+    updateFilters({ ...filters, [key]: next });
+  }
+
+  function changePage(next: number) {
+    const results = resultsRef.current;
+    setPage(next);
+    results?.focus({ preventScroll: true });
+    if (results && getComputedStyle(results).overflowY === "visible") {
+      results.scrollIntoView({ block: "start" });
     }
-    updateFilters({
-      ...filters,
-      [key]: (filters[key] as string[]).filter((item) => item !== value),
-    });
-  };
-
-  const filterCount = activeFilterCount(filters);
+  }
 
   return (
-    <>
-      <section className="border-b border-line bg-paper">
-        <Container className="py-10 sm:py-12 lg:py-14">
-          <div className="grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
-            <div>
-              <Eyebrow>Project Library</Eyebrow>
-              <h1 className="mt-3 font-display text-[2rem] leading-tight font-semibold tracking-[-0.025em] text-ink sm:text-[2.5rem]">
-                Explore Engineering Projects
+    <div className="bg-mineral text-alloy">
+      <div ref={shellRef} className="catalog-shell">
+        <div className="catalog-browse">
+          <header className="catalog-heading shrink-0">
+            <div className="catalog-intro relative">
+              <h1 className="max-w-xl font-display leading-tight font-extrabold tracking-tight">
+                Engineering projects
               </h1>
-              <p className="mt-4 max-w-3xl text-[0.9375rem] leading-[1.7] text-muted">
-                Find documented software, AI, IoT, electronics, robotics, embedded systems and
-                simulation projects. Compare delivery modes, technologies and included packages
-                before opening the complete specification.
-              </p>
             </div>
-            <p className="max-w-sm border-l-2 border-copper pl-4 text-sm leading-relaxed text-muted">
-              Cannot find the exact scope you need?{" "}
-              <a
-                href={to("/custom-project")}
-                className="font-semibold text-copper-ink hover:underline"
-              >
-                Request a Custom Project
-              </a>
-              .
-            </p>
-          </div>
+          </header>
 
-          <form
-            role="search"
-            className="mt-8 flex max-w-4xl flex-col gap-2 sm:flex-row"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setFilters({ ...filters, query: searchInput });
-              setPage(1);
-            }}
-          >
-            <div className="relative flex-1">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-muted"
-              />
-              <label htmlFor="catalog-search" className="sr-only">
-                Search by project name, keyword, technology, language, platform, tool or project ID
-              </label>
-              <input
-                id="catalog-search"
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search projects, stack or ID"
-                className="h-12 w-full rounded-lg border border-line bg-white pr-12 pl-12 text-sm text-ink shadow-card placeholder:text-muted focus:border-volt-action focus:outline-none"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={() => setSearchInput("")}
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-2 text-muted hover:bg-paper hover:text-ink"
-                  aria-label="Clear search"
-                >
-                  <X aria-hidden="true" className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-            <Button type="submit" size="lg" className="h-12 px-7">
-              Search Projects
-            </Button>
-          </form>
-          <p className="mt-2 text-[0.6875rem] text-muted">
-            Search covers project names, keywords, technologies, languages, hardware platforms,
-            software tools and readable project IDs.
-          </p>
-        </Container>
-      </section>
-
-      <section aria-label="Project catalog" className="bg-paper py-8 sm:py-10">
-        <Container>
-          <div ref={resultsTopRef} className="scroll-mt-24" />
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setFilterDrawerOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-sm border border-ink bg-white px-4 text-sm font-semibold text-ink"
+          <section aria-label="Project catalog" className="catalog-section">
+            <div
+              className={
+                showFilterRail ? "catalog-layout catalog-layout--panels" : "catalog-layout"
+              }
             >
-              <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
-              Filters
-              {filterCount > 0 && (
-                <span className="rounded-full bg-copper-tint px-2 py-0.5 text-xs text-copper-ink">
-                  {filterCount}
-                </span>
-              )}
-            </button>
-            <CatalogSort
-              value={sort}
-              onChange={(value) => {
-                setSort(value);
-                setPage(1);
-              }}
-              compact
-            />
-          </div>
-
-          <div className="grid gap-7 lg:grid-cols-[276px_minmax(0,1fr)]">
-            <aside className="hidden lg:block" aria-label="Catalog filters">
-              <div className="sticky top-24 rounded-xl border border-line bg-white px-5 shadow-card">
-                <div className="flex h-14 items-center justify-between border-b border-line">
-                  <h2 className="font-display text-[0.9375rem] font-semibold text-ink">
-                    Filter Projects
-                  </h2>
-                  {filterCount > 0 && (
+              {showFilterRail && (
+                <aside
+                  aria-label="Catalog filters"
+                  className="catalog-filter-rail hidden min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white lg:flex"
+                >
+                  <div className="catalog-filter-head flex shrink-0 items-center justify-between gap-2 border-b border-line bg-mineral/70 px-3 sm:px-4">
+                    <h2 className="flex items-center gap-2 font-display text-sm font-extrabold">
+                      <SlidersHorizontal
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-copper-ink"
+                      />
+                      Filters
+                      {filterCount > 0 && (
+                        <span aria-hidden="true" className="text-xs text-muted">
+                          ({filterCount})
+                        </span>
+                      )}
+                    </h2>
                     <button
                       type="button"
-                      onClick={clearAll}
-                      className="text-[0.75rem] font-semibold text-copper-ink hover:underline"
+                      onClick={resetFilters}
+                      disabled={!filterCount}
+                      className="min-h-13 shrink-0 text-xs font-semibold text-copper-ink hover:underline disabled:text-muted disabled:opacity-60"
                     >
-                      Clear all
+                      Reset
                     </button>
+                  </div>
+                  <div className="catalog-filter-scroll min-h-0 px-2 py-2">
+                    {state.status === "loading" ? (
+                      <div
+                        aria-hidden="true"
+                        className="space-y-4 px-3 py-2 motion-safe:animate-pulse"
+                      >
+                        <div className="h-3 w-1/3 rounded bg-mineral-deep" />
+                        <div className="h-3 w-3/4 rounded bg-mineral-deep" />
+                        <div className="h-3 w-3/5 rounded bg-mineral-deep" />
+                        <div className="h-3 w-2/3 rounded bg-mineral-deep" />
+                      </div>
+                    ) : (
+                      <CatalogFilterPanel
+                        filters={filters}
+                        options={options}
+                        onChange={updateFilters}
+                      />
+                    )}
+                  </div>
+                </aside>
+              )}
+              <div className="catalog-listing min-w-0">
+                <div className="catalog-tools">
+                  <div className="catalog-toolbar">
+                    <form
+                      role="search"
+                      aria-label="Project catalog search"
+                      className="catalog-search relative min-w-0"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        updateFilters({ ...filters, query: search });
+                      }}
+                    >
+                      <label htmlFor="catalog-search" className="sr-only">
+                        Search the project catalog
+                      </label>
+                      <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+                      />
+                      <input
+                        id="catalog-search"
+                        type="search"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search the catalog"
+                        className="h-11 w-full rounded-md border border-alloy/25 bg-white pr-11 pl-9 text-base placeholder:text-muted [&::-webkit-search-cancel-button]:hidden lg:text-sm"
+                      />
+                      {search && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch("");
+                            updateFilters({ ...filters, query: "" });
+                          }}
+                          aria-label="Clear catalog search"
+                          className="absolute inset-e-0 top-0 grid size-11 place-items-center rounded-e-md text-muted hover:text-alloy"
+                        >
+                          <X aria-hidden="true" className="size-4" />
+                        </button>
+                      )}
+                    </form>
+
+                    <p
+                      className="catalog-count min-w-0 text-sm font-medium text-muted tabular-nums"
+                      role="status"
+                    >
+                      {state.status === "loading"
+                        ? "Loading projects…"
+                        : state.status === "ready"
+                          ? `${matches.length} ${matches.length === 1 ? "project" : "projects"}`
+                          : "Catalog unavailable"}
+                    </p>
+
+                    <div className="catalog-controls">
+                      {available && (
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          aria-label="Filters"
+                          aria-description={
+                            filterCount
+                              ? `${filterCount} active ${filterCount === 1 ? "filter" : "filters"}`
+                              : undefined
+                          }
+                          aria-controls="catalog-filter-drawer"
+                          ref={filterButtonRef}
+                          onClick={() => setDrawerOpen(true)}
+                          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-alloy/25 bg-white px-2.5 text-sm font-semibold hover:border-alloy/50 motion-safe:transition-colors lg:hidden"
+                        >
+                          <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />
+                          Filters
+                          {filterCount > 0 && (
+                            <span aria-hidden="true" className="rounded-sm bg-mineral px-1 text-xs">
+                              {filterCount}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      <select
+                        value={sort}
+                        aria-label="Sort projects"
+                        disabled={!available}
+                        onChange={(event) => {
+                          setSort(event.target.value as CatalogSortValue);
+                          setPage(1);
+                        }}
+                        className="catalog-sort h-11 min-w-0 rounded-md border border-alloy/25 bg-white px-2 text-base disabled:opacity-55 lg:text-sm"
+                      >
+                        <option value="recommended">Catalog order</option>
+                        <option value="newest">Newest</option>
+                        <option value="price-asc">Lowest price</option>
+                        <option value="price-desc">Highest price</option>
+                        <option value="name">Name A–Z</option>
+                      </select>
+                      <div
+                        role="group"
+                        aria-label="Project view"
+                        className="flex rounded-md border border-alloy/25 bg-white p-0.5"
+                      >
+                        {(
+                          [
+                            { key: "grid", icon: Grid2X2, label: "Grid view" },
+                            { key: "list", icon: List, label: "List view" },
+                          ] as const
+                        ).map(({ key, icon: Icon, label }) => (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-label={label}
+                            aria-pressed={view === key}
+                            disabled={!available}
+                            onClick={() => setView(key)}
+                            className="grid size-10 place-items-center rounded-sm text-alloy hover:bg-mineral aria-pressed:bg-alloy aria-pressed:text-white disabled:opacity-55 motion-safe:transition-colors"
+                          >
+                            <Icon aria-hidden="true" className="size-4" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  {filterCount > 0 && (
+                    <div className="catalog-active-filters mt-2.5">
+                      <ActiveFilterChips
+                        filters={filters}
+                        options={options}
+                        onRemove={removeFilter}
+                        onClear={resetFilters}
+                      />
+                    </div>
                   )}
                 </div>
-                <CatalogFilterPanel filters={filters} onChange={updateFilters} />
-                <Button
-                  type="button"
-                  size="md"
-                  className="my-5 w-full"
-                  onClick={() => resultsTopRef.current?.scrollIntoView({ behavior: "smooth" })}
+                <div
+                  ref={resultsRef}
+                  role="group"
+                  aria-label="Catalog results"
+                  tabIndex={0}
+                  className="catalog-results-pane min-w-0"
                 >
-                  Apply filters · {matchingProjects.length}
-                </Button>
-              </div>
-            </aside>
-
-            <div className="min-w-0">
-              <div className="hidden min-h-14 items-center justify-between gap-5 border-b border-line pb-4 lg:flex">
-                <ResultCount count={matchingProjects.length} page={safePage} />
-                <div className="flex items-center gap-3">
-                  <ViewToggle view={view} onChange={setView} />
-                  <CatalogSort
-                    value={sort}
-                    onChange={(value) => {
-                      setSort(value);
-                      setPage(1);
-                    }}
-                  />
+                  {state.status === "loading" ? (
+                    <CatalogLoadingState view={view} />
+                  ) : state.status === "error" ? (
+                    <CatalogStatus kind="error" onAction={retry} />
+                  ) : !pageProjects.length ? (
+                    <CatalogStatus
+                      kind={available && hasCatalogFilters(filters) ? "filtered" : "empty"}
+                      onAction={clearSearchAndFilters}
+                    />
+                  ) : (
+                    <ul
+                      className={`catalog-results ${view === "grid" ? "catalog-grid" : "catalog-list"}`}
+                      aria-label="Projects"
+                    >
+                      {pageProjects.map((project) => (
+                        <li key={project.id} data-project-slug={project.slug} className="min-w-0">
+                          <CatalogProjectCard
+                            project={project}
+                            published
+                            onOpen={(event) => {
+                              if (
+                                event.button === 0 &&
+                                !event.metaKey &&
+                                !event.ctrlKey &&
+                                !event.shiftKey &&
+                                !event.altKey
+                              ) {
+                                rememberCatalogPosition(project.slug, resultsRef.current);
+                              }
+                            }}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
+                <CatalogPagination
+                  page={currentPage}
+                  pageCount={pageCount}
+                  pageStart={(currentPage - 1) * PAGE_SIZE + 1}
+                  pageEnd={Math.min(currentPage * PAGE_SIZE, matches.length)}
+                  total={matches.length}
+                  onPageChange={changePage}
+                />
               </div>
-              <div className="mt-4 flex items-center justify-between gap-3 lg:hidden">
-                <ResultCount count={matchingProjects.length} page={safePage} />
-                <ViewToggle view={view} onChange={setView} />
-              </div>
-
-              <div className="mt-4">
-                <ActiveFilterChips filters={filters} onRemove={removeFilter} onClear={clearAll} />
-              </div>
-
-              <div className="mt-5" aria-live="polite">
-                {loading ? (
-                  <CatalogLoadingState view={view} />
-                ) : pageProjects.length ? (
-                  <ul
-                    className={
-                      view === "grid" ? "grid gap-5 md:grid-cols-2 xl:grid-cols-3" : "space-y-5"
-                    }
-                  >
-                    {pageProjects.map((project) => (
-                      <li key={project.id}>
-                        <CatalogProjectCard project={project} view={view} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <CatalogEmptyState onClear={clearAll} />
-                )}
-              </div>
-
-              <CatalogPagination
-                page={safePage}
-                pageCount={matchingProjects.length ? pageCount : 0}
-                onPageChange={changePage}
-              />
             </div>
-          </div>
-        </Container>
-      </section>
+          </section>
+        </div>
 
-      <CatalogCustomProjectCTA />
+        <section className="pb-7 sm:pb-10" aria-labelledby="catalog-custom-title">
+          <div className="flex flex-col items-start gap-4 rounded-lg border-s-4 border-volt bg-alloy p-4 text-mineral sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2
+                id="catalog-custom-title"
+                className="font-display text-xl leading-tight font-extrabold tracking-tight sm:text-2xl"
+              >
+                Can&apos;t find the right engineering project?
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-mineral/85">
+                Share your requirements with our team to explore a custom development solution.
+              </p>
+            </div>
+            <a
+              href={to("/custom-project")}
+              className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 rounded-md bg-mineral px-4 py-2 text-sm font-semibold text-alloy hover:bg-white motion-safe:transition-colors motion-safe:duration-150"
+            >
+              Request a Custom Project{" "}
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-copper-ink" />
+            </a>
+          </div>
+        </section>
+      </div>
 
       <MobileFilterDrawer
-        open={filterDrawerOpen}
+        open={drawerOpen}
         filters={filters}
-        resultsCount={matchingProjects.length}
+        options={options}
+        resultsCount={matches.length}
         onChange={updateFilters}
-        onClear={clearAll}
-        onClose={() => setFilterDrawerOpen(false)}
+        onClear={resetFilters}
+        onClose={() => {
+          setDrawerOpen(false);
+          filterButtonRef.current?.focus({ preventScroll: true });
+        }}
       />
-    </>
-  );
-}
-
-function ResultCount({ count, page }: { count: number; page: number }) {
-  return (
-    <p className="text-sm text-muted" aria-live="polite">
-      <strong className="font-display text-base font-semibold text-ink tabular-nums">
-        {count}
-      </strong>{" "}
-      {count === 1 ? "project" : "projects"} found
-      {count > PAGE_SIZE && <span className="hidden sm:inline"> · Page {page}</span>}
-    </p>
-  );
-}
-
-function CatalogSort({
-  value,
-  onChange,
-  compact = false,
-}: {
-  value: CatalogSortValue;
-  onChange: (value: CatalogSortValue) => void;
-  compact?: boolean;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm text-muted">
-      <span className={compact ? "sr-only" : "hidden xl:inline"}>Sort by</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value as CatalogSortValue)}
-        className="h-10 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink focus:border-volt-action focus:outline-none"
-        aria-label="Sort projects"
-      >
-        <option value="recommended">Recommended</option>
-        <option value="newest">Newest</option>
-        <option value="price-asc">Price: Low to High</option>
-        <option value="price-desc">Price: High to Low</option>
-        <option value="name">Name: A to Z</option>
-      </select>
-    </label>
-  );
-}
-
-function ViewToggle({
-  view,
-  onChange,
-}: {
-  view: CatalogView;
-  onChange: (view: CatalogView) => void;
-}) {
-  return (
-    <div
-      className="hidden rounded-lg border border-line bg-white p-1 sm:flex"
-      role="group"
-      aria-label="Project view"
-    >
-      <button
-        type="button"
-        onClick={() => onChange("grid")}
-        aria-pressed={view === "grid"}
-        className={cn(
-          "inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors duration-150",
-          view === "grid" ? "bg-ink text-white" : "text-muted hover:text-ink",
-        )}
-        aria-label="Grid view"
-      >
-        <Grid2X2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange("list")}
-        aria-pressed={view === "list"}
-        className={cn(
-          "inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors duration-150",
-          view === "list" ? "bg-ink text-white" : "text-muted hover:text-ink",
-        )}
-        aria-label="List view"
-      >
-        <List aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-      </button>
     </div>
-  );
-}
-
-function CatalogCustomProjectCTA() {
-  return (
-    <section className="bg-paper pb-10 sm:pb-14">
-      <Container>
-        <div className="relative overflow-hidden rounded-2xl bg-ink px-6 py-9 text-white sm:px-10 lg:flex lg:items-center lg:justify-between lg:px-14 lg:py-10">
-          <div aria-hidden="true" className="absolute top-0 right-0 h-full w-1.5 bg-volt" />
-          <div className="relative max-w-2xl">
-            <p className="font-mono text-xs font-medium text-volt">Custom development</p>
-            <h2 className="mt-2 font-display text-[1.65rem] font-semibold tracking-[-0.02em] sm:text-[2rem]">
-              Didn&apos;t find the project you need?
-            </h2>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-on-alloy">
-              Submit your requirements, preferred technologies, budget range and deadline. We will
-              review feasibility and prepare a versioned quotation before any work or payment
-              begins.
-            </p>
-          </div>
-          <ButtonLink
-            href={to("/custom-project")}
-            size="lg"
-            className="relative mt-7 w-full lg:mt-0 lg:w-auto"
-          >
-            Request Custom Project
-            <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-          </ButtonLink>
-        </div>
-      </Container>
-    </section>
   );
 }

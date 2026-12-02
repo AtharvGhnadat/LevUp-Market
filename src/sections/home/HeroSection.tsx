@@ -1,131 +1,134 @@
-import { ArrowRight, Code2, Cpu, FileText, Layers, Settings, ShieldCheck } from "lucide-react";
-import { ButtonLink } from "@/components/ui/Button";
+import { ChevronDown, Search } from "lucide-react";
+import { useState } from "react";
 import { Container } from "@/components/ui/Container";
-import { unsplash } from "@/lib/image";
 import { to } from "@/lib/routes";
 
-const HERO_IMAGE = "photo-1779309487417-6b44e5f4b036";
+const categoryLinks = [
+  {
+    label: "Electronics & IoT",
+    href: "/projects?category=iot-electronics",
+  },
+  {
+    label: "Software & AI",
+    href: "/projects?category=software-development,artificial-intelligence-ml",
+  },
+  {
+    label: "Embedded Systems",
+    href: "/projects?category=embedded-systems",
+  },
+  {
+    label: "Robotics",
+    href: "/projects?category=robotics",
+  },
+];
 
 export function HeroSection() {
+  const [artworkPending, setArtworkPending] = useState(true);
   return (
     <section
       aria-labelledby="hero-title"
-      className="relative overflow-hidden bg-mineral pt-4 pb-8 sm:pt-6 sm:pb-10 lg:pt-8 lg:pb-12"
+      className="home-hero flex min-h-[calc(100svh-var(--hero-header-offset))] flex-col border-b border-line bg-mineral pt-5 pb-4 sm:pt-9 sm:pb-6 lg:pt-10 lg:pb-7"
     >
-      <Container>
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-8">
-          {/* Left Column: Heading, Copy, Perks & CTAs */}
-          <div className="lg:col-span-6 xl:col-span-6">
-            <div className="flex items-center gap-2">
-              <span className="h-0.5 w-6 bg-volt-action" aria-hidden="true" />
-              <span className="font-mono text-xs font-medium tracking-wide text-muted">
-                Engineering Projects Marketplace
-              </span>
-            </div>
-
+      <Container className="flex flex-1 flex-col justify-between gap-5 sm:gap-7 lg:gap-8">
+        <div className="my-auto grid items-center gap-5 sm:gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)] lg:gap-9 xl:gap-12">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5"></div>
             <h1
               id="hero-title"
-              className="mt-3.5 font-display text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-alloy sm:text-5xl lg:text-[3.35rem]"
+              className="mt-2 text-[clamp(1.95rem,5.8vw,3.5rem)] leading-[1.06] font-extrabold tracking-[-0.055em] text-alloy sm:mt-3 lg:text-[clamp(2.5rem,4.25vw,3.875rem)]"
             >
-              Academic Projects <br />
-              Built, Delivered <br />
-              and <span className="text-volt-text">Supported.</span>
+              Ideas become projects.
+              <br />
+              Projects become <span className="text-volt-text">progress.</span>
             </h1>
-
-            <p className="mt-4 max-w-[480px] font-sans text-sm leading-relaxed text-muted sm:text-base">
-              Find ready-to-use projects or get a custom solution for your academic, research or
-              competition needs — with documentation, source code and expert support.
+            <p className="mt-3 max-w-[55ch] text-base leading-relaxed text-muted sm:mt-4 lg:text-lg">
+              Browse ready-made engineering projects in robotics, IoT, embedded systems, software
+              and AI, or request a custom build.
             </p>
-
-            {/* 3 Value bullets */}
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-alloy sm:text-sm">
-              <div className="flex items-center gap-2">
-                <Code2
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-muted"
-                  strokeWidth={1.75}
-                />
-                <span>Source Code &amp; Documentation</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Settings
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-muted"
-                  strokeWidth={1.75}
-                />
-                <span>Working Implementation</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 text-muted"
-                  strokeWidth={1.75}
-                />
-                <span>Revisions &amp; Support</span>
-              </div>
-            </div>
-
-            {/* CTAs */}
-            <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-              <ButtonLink
+            <div className="mt-4 flex flex-col gap-2.5 sm:mt-6 sm:flex-row">
+              <a
                 href={to("/projects")}
-                variant="primary"
-                size="lg"
-                className="w-full sm:w-auto px-6"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-volt-action px-5 py-2.5 text-center font-display text-sm font-bold text-white shadow-xs transition-colors hover:bg-volt-action-hover"
               >
                 Explore Projects
-                <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              </ButtonLink>
-              <ButtonLink
+              </a>
+              <a
                 href={to("/custom-project")}
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto border-alloy/25 bg-white/80 px-5 text-alloy hover:bg-white"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-alloy/30 bg-white/65 px-5 py-2.5 text-center font-display text-sm font-bold text-alloy transition-colors hover:border-alloy hover:bg-white"
               >
-                <FileText aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                Request Custom Project
-              </ButtonLink>
+                Request Custom Development
+              </a>
             </div>
+            <form
+              action={to("/projects")}
+              method="get"
+              role="search"
+              aria-label="Search projects"
+              className="mt-4 flex max-w-2xl items-stretch rounded-lg border border-alloy/40 bg-white shadow-card focus-within:border-alloy focus-within:outline-2 focus-within:outline-volt-action sm:mt-6"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 ps-3.5">
+                <Search aria-hidden="true" className="size-[1.125rem] shrink-0 text-muted" />
+                <input
+                  name="q"
+                  type="search"
+                  placeholder="Search projects"
+                  aria-label="Search projects, technologies or applications"
+                  className="min-h-11 w-full min-w-0 bg-transparent py-2 pe-2 text-base text-alloy placeholder:text-muted focus:outline-none sm:text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                aria-label="Search projects"
+                className="min-h-11 shrink-0 rounded-e-[0.4375rem] bg-alloy px-3.5 text-sm font-semibold text-white transition-colors hover:bg-alloy-soft focus-visible:-outline-offset-4 focus-visible:outline-white sm:px-5"
+              >
+                Search
+              </button>
+            </form>
           </div>
 
-          {/* Right Column: Workshop/Project Photography Showcase */}
-          <div className="relative lg:col-span-6 xl:col-span-6">
-            <div className="relative mx-auto aspect-[16/11] w-full max-w-[620px] overflow-hidden rounded-2xl border border-line bg-mineral shadow-card lg:aspect-[16/11]">
-              <img
-                src={unsplash(HERO_IMAGE, 1200)}
-                alt="Assembled robotic project with microcontroller and yellow drive wheels on an engineering workbench"
-                loading="eager"
-                decoding="async"
-                className="h-full w-full object-cover object-center"
+          <div className="home-hero-image relative mx-auto mt-9 w-full max-w-[18.5rem] sm:mt-12 sm:max-w-[29rem] lg:mt-16 lg:max-w-none">
+            {artworkPending && (
+              <div
+                aria-hidden="true"
+                className="loading-placeholder pointer-events-none absolute inset-0 rounded-lg"
               />
-
-              {/* Domain Callouts — nested 8px radius inside 16px frame */}
-              <div className="pointer-events-none absolute inset-0 p-4 sm:p-6">
-                {/* Hardware Projects */}
-                <div className="absolute top-4 right-4 flex items-center gap-2 rounded-lg border border-line bg-white/95 px-3 py-2 shadow-xs backdrop-blur-xs sm:top-6 sm:right-6">
-                  <Cpu aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                  <span className="font-sans text-xs font-medium text-alloy">
-                    Hardware Projects
-                  </span>
-                </div>
-
-                {/* Software Projects */}
-                <div className="absolute top-1/2 right-4 -translate-y-1/2 flex items-center gap-2 rounded-lg border border-line bg-white/95 px-3 py-2 shadow-xs backdrop-blur-xs sm:right-6">
-                  <Code2 aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                  <span className="font-sans text-xs font-medium text-alloy">
-                    Software Projects
-                  </span>
-                </div>
-
-                {/* Hybrid Solutions */}
-                <div className="absolute right-4 bottom-4 flex items-center gap-2 rounded-lg border border-line bg-white/95 px-3 py-2 shadow-xs backdrop-blur-xs sm:right-6 sm:bottom-6">
-                  <Layers aria-hidden="true" className="h-4 w-4 text-muted" strokeWidth={1.75} />
-                  <span className="font-sans text-xs font-medium text-alloy">Hybrid Solutions</span>
-                </div>
-              </div>
-            </div>
+            )}
+            <img
+              src={to("/workbench/monochrome-electronics-kit-and-robot.webp")}
+              width={1636}
+              height={961}
+              fetchPriority="high"
+              onLoad={() => setArtworkPending(false)}
+              onError={() => setArtworkPending(false)}
+              alt="Illustrated electronics kit, microcontroller board, gas sensor and wheeled robot prototype"
+              className="relative h-auto w-full object-contain"
+            />
           </div>
         </div>
+
+        <nav
+          aria-label="Quick category navigation"
+          className="flex flex-col border-t border-line pt-2 lg:flex-row lg:items-center lg:justify-between lg:gap-5"
+        >
+          <a
+            href={to("/#categories")}
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md pe-2 text-sm font-bold text-alloy underline-offset-4 hover:underline"
+          >
+            Browse categories <ChevronDown aria-hidden="true" className="size-4 text-volt-text" />
+          </a>
+          <ul className="grid grid-cols-2 gap-x-2 sm:grid-cols-4 lg:flex lg:gap-3">
+            {categoryLinks.map(({ label, href }) => (
+              <li key={label}>
+                <a
+                  href={to(href)}
+                  className="inline-flex min-h-11 w-full items-center rounded-md px-2 text-sm font-medium text-alloy transition-colors hover:bg-white hover:text-volt-text lg:px-3"
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </Container>
     </section>
   );

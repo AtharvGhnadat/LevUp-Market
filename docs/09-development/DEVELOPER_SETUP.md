@@ -20,6 +20,9 @@
 ## Clone and Install
 
 ```powershell
+# Enable Git LFS before cloning to download storefront images and receipt fonts
+git lfs install
+
 # Clone
 git clone https://github.com/AtharvGhnadat/LevUp-Market.git
 cd LevUp-Market
@@ -27,6 +30,8 @@ cd LevUp-Market
 # Install exact dependency versions from lockfile
 pnpm install
 ```
+
+For an existing clone with Git LFS pointer files, run `git lfs pull`. GitHub Actions downloads the assets in the build and browser-test jobs.
 
 > [!WARNING]
 > Do not use `npm install` or `yarn install`. The project uses a pnpm lockfile. Using a different package manager will produce an inconsistent `node_modules`.

@@ -1,14 +1,17 @@
 import { Search, X } from "lucide-react";
-import { useState, type Ref } from "react";
-import { SearchResults } from "@/components/search/SearchResults";
-import { searchDemoProjects } from "@/data/demo-projects";
+import { lazy, Suspense, useState, type Ref } from "react";
 import { allProjectsLink, projectCategoryLinks } from "@/data/navigation";
 import { to } from "@/lib/routes";
+
+const SearchResults = lazy(() =>
+  import("@/components/search/SearchResults").then(({ SearchResults }) => ({
+    default: SearchResults,
+  })),
+);
 
 export function SearchDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
   const [query, setQuery] = useState("");
   const term = query.trim();
-  const results = term ? searchDemoProjects(term) : [];
 
   return (
     <dialog
@@ -82,15 +85,16 @@ export function SearchDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
         </form>
       </div>
 
-      <p role="status" className="sr-only">
-        {term
-          ? results.length
-            ? `${results.length} project ${results.length === 1 ? "suggestion" : "suggestions"}`
-            : "No matching projects"
-          : ""}
-      </p>
       {term ? (
-        <SearchResults query={term} results={results} />
+        <Suspense
+          fallback={
+            <p role="status" className="px-4 py-3 text-sm text-muted">
+              Searching projects…
+            </p>
+          }
+        >
+          <SearchResults query={term} />
+        </Suspense>
       ) : (
         <div className="p-2 sm:p-3">
           <p className="px-3 pt-1 pb-2 text-sm font-medium text-muted">Browse by category</p>

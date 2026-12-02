@@ -1,7 +1,7 @@
 # UI Component Catalog — LevUp Projects Design System
 
-**Document Status:** Baseline  
-**Last Updated:** 2026-11-17
+**Document Status:** Active (`checkpoint/v0.5.0-dev.3`)  
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -11,55 +11,47 @@
 
 Polymorphic component supporting standard `<button>` or anchor `<a>` (`ButtonLink`).
 
-| Variant   | Background                     | Text / Border                       | Usage                                      |
-| --------- | ------------------------------ | ----------------------------------- | ------------------------------------------ |
-| `copper`  | `bg-copper-action` (`#B95B21`) | White                               | Primary conversion CTA (WCAG AA compliant) |
-| `ink`     | `bg-ink` (`#172D38`)           | White                               | Secondary high-contrast action             |
-| `outline` | Transparent                    | `border-line` with hover `bg-ink/5` | Tertiary actions, back buttons             |
-| `ghost`   | Transparent                    | `text-ink` with hover `bg-ink/5`    | Minimal inline actions                     |
-
-Sizes: `sm` (h-8, text-xs), `md` (h-10, text-sm), `lg` (h-12, text-base).
+| Variant   | Background                   | Text / Border                         | Usage                                      |
+| --------- | ---------------------------- | ------------------------------------- | ------------------------------------------ |
+| `primary` | `bg-volt-action` (`#B95B21`) | White                                 | Primary conversion CTA (WCAG AA compliant) |
+| `alloy`   | `bg-alloy` (`#203735`)       | White                                 | Secondary high-contrast action             |
+| `outline` | Transparent                  | `border-line` with hover `bg-mineral` | Tertiary actions, customization links      |
+| `ghost`   | Transparent                  | `text-alloy` with hover `bg-mineral`  | Minimal inline actions                     |
 
 ### 1.2 Container (`Container.tsx`)
 
-Enforces maximum layout width and horizontal padding across all viewport breakpoints:
+Enforces maximum layout width and horizontal padding across breakpoints:
 
 - Max width: `max-w-[1348px]`
 - Padding: `px-5 sm:px-8`
 
 ### 1.3 Eyebrow (`Eyebrow.tsx`)
 
-Uppercase category or section tag:
-
-- Text: `text-eyebrow` (11px), `font-semibold`, `tracking-[0.08em]`, uppercase.
-- Tone: `copper` (`text-copper-ink`) or `ink` (`text-muted`).
+Category or section tag (`text-eyebrow` 11px, `font-semibold`, `tracking-[0.04em]` / sentence case for metadata).
 
 ---
 
-## 2. Complex Domain Components
+## 2. Storefront & Product Details Components (`src/components/project-detail/`)
 
-### 2.1 CatalogProjectCard (`src/components/catalog/CatalogProjectCard.tsx`)
+### 2.1 `ProjectGallery.tsx`
 
-- Displays responsive image crop with fallback.
-- Difficulty badge (Beginner / Intermediate / Advanced).
-- Delivery type chip (Digital files / Physical hardware / Digital + Hardware).
-- Technology stack tags.
-- Starting price formatted in INR (`₹X,XXX`).
-- Link to `/projects/:slug`.
+- Responsive hardware gallery with vertical left thumbnail rail (`md:w-16 lg:w-[4.25rem]`) on desktop and horizontal strip beneath the stage on mobile (`w-16`).
+- `4:3` `object-contain` main stage, loading shimmer fallback, error fallback, desktop hover-to-preview, keyboard `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown`, mobile swipe navigation, fullscreen `1.75x` zoom modal, and automatic adaptation for single-image projects.
 
-### 2.2 PackageSelector (`src/components/project-detail/PackageSelector.tsx`)
+### 2.2 `ProductPurchaseCard.tsx` & `BuyerAssuranceCard`
 
-- Three-tier comparison: Basic, Standard, Premium.
-- Shows price, deliverables included, free revisions, and revision window days.
-- Radio-like keyboard-navigable selection interface.
+- Renders `Pro`, `Elite`, and `Ultimate` package radios (`isAvailable` & `stockStatus` support), included deliverables checklist, separated delivery method selector (`digital`, `physical_kit`, `hybrid`), live total pricing (`tabular-nums`), `Add to Cart`, and `Request customization`.
+- Paired with `BuyerAssuranceCard` (`[data-testid="buyer-assurance"]`) beneath the CTAs displaying real edition support days, revision counts, delivery estimates, and signed archive security so the left hero gallery stays sticky beside the hero purchase column.
 
-### 2.3 AddOnConfigurator (`src/components/project-detail/AddOnConfigurator.tsx`)
+### 2.3 `DesktopPurchaseDock.tsx`
 
-- Checkbox list of eligible add-on deliverables.
-- Handles fixed-price add-ons and "Quote required" items.
-- Highlights whether an add-on introduces physical shipment requirements.
+- Left-hand desktop sticky rail (`lg:col-span-4`, `[data-testid="details-sticky-rail"]`) inside the details section. Displays a non-CTA summary snapshot while Hero CTAs are visible, then animates cleanly via `dock-mode-enter` (`cubic-bezier(0.22, 1, 0.36, 1)`) into interactive quick edition switching, pricing, buyer assurance, and `Add to Cart` controls once Hero scrolls off top.
 
-### 2.4 EngineeringBlockDiagram (`src/components/project-detail/EngineeringBlockDiagram.tsx`)
+### 2.4 `SectionStickyNav.tsx`
 
-- Structured architectural flowchart representing the project's hardware/software pipeline:
-  `[ Inputs ] ──> [ Controller ] ──> [ Process ] ──> [ Outputs ]`
+- Full-width hairline section navigation sticky directly beneath `.market-header`, featuring an animated Volt underline indicator, scroll-position + `IntersectionObserver` active tracking, keyboard arrow/`Home`/`End` navigation, `#hash` deep-link + browser Back/Forward history synchronization, and mobile horizontal overflow fade mask.
+
+### 2.5 `ProjectDetailsSections.tsx` & `MobilePurchaseBar.tsx`
+
+- Progressive `RevealSection` scroll entrance for Overview + dark Alloy capability grid, Technical specifications (`Show all N specifications` toggle > 5 rows), Compare editions comparison matrix, Consolidated Deliverables & requirements band (signed-download authorization list for entitled buyers alongside unified Requirements / Compatibility / Exclusions), FAQ accordions, and full-width `RelatedProjectsSection`.
+- `MobilePurchaseBar` displays a clean bottom sticky bar strictly on `< 1024px` viewports while hero CTAs are off-screen and hides before the shared footer.

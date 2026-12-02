@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fixtureEmail, fixtureName, fixturePassword, mockAuth, seedSession } from "./auth-fixture";
+import { mockCatalog } from "./catalog-fixture";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://images.unsplash.com/**", (route) => route.abort());
@@ -27,8 +28,48 @@ test("sign in validates fields, reveals passwords on request and hides provider 
   await expect(page.getByText("Provider detail hidden by the UI.")).toHaveCount(0);
   await password.fill(fixturePassword);
   await password.press("Enter");
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await page.goto("/account");
   await expect(page.getByText("Email verified")).toBeVisible();
+});
+
+test("remembering an email requires a successful opt-in and can be cleared on this device", async ({
+  page,
+}) => {
+  await mockAuth(page);
+  await page.goto("/login");
+  const main = page.getByRole("main");
+  const remember = main.getByLabel("Remember my email");
+  await expect(remember).not.toBeChecked();
+  await remember.check();
+  await main.getByLabel("Email address").fill(fixtureEmail);
+  await main.getByLabel("Password", { exact: true }).fill("incorrect");
+  await main.getByRole("button", { name: "Sign In" }).click();
+  await expect(main.getByRole("alert")).toBeVisible();
+  await page.reload();
+  await expect(main.getByLabel("Email address")).toHaveValue("");
+  await remember.check();
+  await main.getByLabel("Email address").fill(fixtureEmail);
+  await main.getByLabel("Password", { exact: true }).fill(fixturePassword);
+  await main.getByRole("button", { name: "Sign In" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page
+    .getByRole("navigation", { name: "Workspace" })
+    .getByRole("link", { name: "Account settings" })
+    .click();
+  await main.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/create-account");
+  await expect(main.getByRole("heading", { name: "Create Account", exact: true })).toBeVisible();
+  await expect(main.getByLabel("Email address")).toHaveValue("");
+  await main.getByRole("link", { name: "Sign In" }).click();
+  await expect(main.getByLabel("Email address")).toHaveValue(fixtureEmail);
+  await expect(main.getByLabel("Password", { exact: true })).toHaveValue("");
+  await remember.uncheck();
+  await page.reload();
+  await expect(remember).not.toBeChecked();
+  await expect(main.getByLabel("Email address")).toHaveValue("");
 });
 
 test("signup confirmation, resend and callback use the provider and preserve a safe destination", async ({
@@ -49,7 +90,10 @@ test("signup confirmation, resend and callback use the provider and preserve a s
   await form.getByLabel("Confirm password", { exact: true }).fill(fixturePassword);
   await form.getByRole("button", { name: "Create Account" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeFocused();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Sign In" })).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "LevUp Projects home" }),
+  ).toBeVisible();
   const signup = calls.find(({ endpoint }) => endpoint === "signup");
   expect(signup?.payload?.data).toEqual({ full_name: fixtureName });
   expect(signup?.payload?.code_challenge).toEqual(expect.any(String));
@@ -101,16 +145,21 @@ test("recovery validates a verified link before changing the password", async ({
   expect(calls.some(({ endpoint }) => endpoint === "logout")).toBe(true);
 });
 
-test("expired confirmation links provide a route back to signup", async ({ page }) => {
-  await mockAuth(page);
+test("expired confirmation links offer a fresh email request", async ({ page }) => {
+  const calls = await mockAuth(page);
   await page.goto("/auth/callback?error_code=otp_expired");
   await expect(page.getByRole("alert")).toContainText(
     "This confirmation link is invalid or expired.",
   );
   await expect(page).toHaveURL(/\/auth\/callback$/);
   await expect(
-    page.getByRole("main").getByRole("link", { name: "Create Account" }),
-  ).toHaveAttribute("href", "/signup");
+    page.getByRole("main").getByRole("link", { name: "Resend confirmation" }),
+  ).toHaveAttribute("href", "/resend-confirmation");
+  await page.getByRole("link", { name: "Resend confirmation" }).click();
+  await page.getByLabel("Email address").fill(fixtureEmail);
+  await page.getByRole("button", { name: "Send confirmation link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeFocused();
+  expect(calls.find(({ endpoint }) => endpoint === "resend")?.payload?.type).toBe("signup");
 });
 
 test("an ordinary customer session cannot open password reset controls without a recovery link", async ({
@@ -148,13 +197,14 @@ test("a protected account restores a verified session without exposing admin con
   await expect(page.getByText(fixtureEmail)).toBeVisible();
   const account = banner.getByRole("button", { name: "Account", exact: true });
   await account.click();
-  await expect(banner.getByRole("link", { name: "Account settings" })).toBeVisible();
+  await expect(banner.getByRole("link", { name: "My account" })).toBeVisible();
   await expect(banner.getByRole("link", { name: /admin/i })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(account).toBeFocused();
   await page.getByRole("main").getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(banner.getByRole("link", { name: "Sign In", exact: true })).toBeVisible();
+  await banner.getByRole("button", { name: "Account", exact: true }).click();
+  await expect(banner.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
 });
 
 test("a revoked session redirects to sign in and explains expiry", async ({ page }) => {
@@ -165,28 +215,29 @@ test("a revoked session redirects to sign in and explains expiry", async ({ page
   await expect(page.getByText("Your session expired. Sign in to continue.")).toBeVisible();
 });
 
-test("mobile drawer links to account actions and reports failed sign-out", async ({ page }) => {
+test("mobile Account menu reports failed sign-out and restores focus", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await seedSession(page);
   await mockAuth(page, { failSignOut: true });
   await page.goto("/");
-  const menu = page.getByRole("button", { name: "Open menu" });
-  await menu.click();
-  const drawer = page.getByRole("dialog", { name: "Site navigation" });
-  await expect(drawer.getByRole("link", { name: "Account settings" })).toBeVisible();
-  await drawer.getByRole("button", { name: "Sign Out" }).click();
-  await expect(drawer.getByRole("alert")).toContainText("You’re signed out on this device.");
+  const banner = page.getByRole("banner");
+  const account = banner.getByRole("button", { name: "Account", exact: true });
+  await expect(account).toHaveAttribute("aria-disabled", "false");
+  await account.click();
+  await expect(banner.getByRole("link", { name: "My account" })).toBeVisible();
+  await banner.getByRole("button", { name: "Sign out" }).click();
+  await expect(banner.getByRole("alert")).toContainText("signed out on this device.");
   await page.keyboard.press("Escape");
-  await expect(menu).toBeFocused();
+  await expect(account).toBeFocused();
 });
 
 test("signed-out account redirects and sign in preserves the selected cart", async ({ page }) => {
   await mockAuth(page);
+  await mockCatalog(page);
   await page.goto("/account");
   await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
-  await page.goto("/projects/esp32-smart-irrigation-system");
-  await page.getByRole("radio", { name: /Premium/ }).check();
-  await page.getByRole("checkbox", { name: /Hardware Kit/ }).check();
+  await page.goto("/projects/esp32-smart-irrigation-controller");
+  await page.getByRole("radio", { name: /Ultimate/ }).check();
   await page.getByRole("button", { name: "Add to Cart" }).click();
   await page.goto("/login?next=%2Fcart");
   await page.getByLabel("Email address").fill(fixtureEmail);
@@ -194,16 +245,15 @@ test("signed-out account redirects and sign in preserves the selected cart", asy
   await page.getByRole("main").getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByRole("banner").getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
-  await expect(page.getByRole("main").getByText("Premium", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByText("₹10,398", { exact: true }).first()).toBeVisible();
-  await expect(
-    page.getByRole("main").getByRole("link", { name: "Smart Irrigation System using ESP32" }),
-  ).toBeVisible();
+  const item = page.getByRole("list", { name: "Cart items" }).getByRole("listitem");
+  await expect(item).toContainText("Ultimate");
+  await expect(item).toContainText("₹7,999");
+  await expect(item.getByRole("link", { name: "ESP32 Smart Irrigation Controller" })).toBeVisible();
 });
 
 test("authentication pages and header reflow from 320px through desktop", async ({ page }) => {
   await mockAuth(page);
-  for (const path of ["/login", "/signup", "/forgot-password"]) {
+  for (const path of ["/login", "/signup", "/forgot-password", "/resend-confirmation"]) {
     await page.goto(path);
     await page.getByRole("main").locator("form").waitFor();
     for (const width of [320, 360, 390, 430, 720, 768, 1024, 1200, 1280, 1440]) {
@@ -216,6 +266,71 @@ test("authentication pages and header reflow from 320px through desktop", async 
           ),
         ),
       ).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
+test("credential screens retain the working navbar and shared footer", async ({ page }) => {
+  await mockAuth(page);
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  const homeLinks = await footer
+    .getByRole("link")
+    .evaluateAll((links) => links.map((link) => [link.textContent, link.getAttribute("href")]));
+  for (const path of ["/login", "/signup"]) {
+    await page.goto(path);
+    await page.getByRole("main").locator("form").waitFor();
+    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "LevUp Projects home" }),
+    ).toBeVisible();
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("link", { name: "Cart, 0 items" })).toHaveAttribute(
+      "href",
+      "/cart",
+    );
+    const search = banner.getByRole("button", { name: "Search projects" });
+    await search.click();
+    await expect(page.getByRole("dialog", { name: "Search projects" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(search).toBeFocused();
+    const account = banner.getByRole("button", { name: "Account", exact: true });
+    await expect(account).toHaveAttribute("aria-disabled", "false");
+    await account.click();
+    await expect(banner.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    await expect(banner.getByRole("link", { name: "Create account", exact: true })).toHaveAttribute(
+      "href",
+      "/signup",
+    );
+    await page.keyboard.press("Escape");
+    await expect(footer).toHaveCount(1);
+    expect(
+      await footer
+        .getByRole("link")
+        .evaluateAll((links) => links.map((link) => [link.textContent, link.getAttribute("href")])),
+    ).toEqual(homeLinks);
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [
+      [1280, 640],
+      [1366, 650],
+      [1024, 640],
+      [1440, 900],
+      [360, 800],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const size = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        cardBottom: document.querySelector(".auth-card")!.getBoundingClientRect().bottom,
+        footerTop: document.querySelector("footer")!.getBoundingClientRect().top,
+      }));
+      expect(size.width).toBeLessThanOrEqual(width);
+      expect(size.cardBottom).toBeLessThanOrEqual(height + 1);
+      expect(size.footerTop).toBeGreaterThanOrEqual(height - 1);
+      expect(size.footerTop).toBeGreaterThanOrEqual(size.cardBottom - 1);
     }
   }
 });

@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 > [!NOTE]
-> This project is in pre-release. No version has been tagged. Entries in **[Unreleased]** accumulate until a tagged release is verified.
+> This project is in pre-release. Versioned feature checkpoints record reviewed branch snapshots. Public release tags follow [VERSIONING.md](VERSIONING.md).
 
 ---
 
@@ -14,11 +14,92 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Customer account access through Supabase Auth with email and password, email confirmation, password recovery, and protected account settings. The header and mobile drawer show actions for the verified session, and password sign-in preserves the browser cart.
+- Added Supabase-backed Cashfree checkout with server-quoted pricing, order recovery, signed webhooks, payment reconciliation, fulfillment, digital entitlements, and private PDF receipts.
+- Added topic filters and article layouts for Project Guides, Documentation, and Help Center, with topic editing for guides and documentation.
 
 ### Changed
 
+- Refreshed the shared storefront navigation, catalog, product details, and About page.
+- Updated cart, checkout return, and the customer workspace to reflect verified payment and delivery status.
+- Replaced development-server payment routes with the `commerce` Edge Function. Hosted sandbox verification is pending.
+
+### Security
+
+- Updated the gRPC and WebSocket drivers in the Firebase dependency tree to patched versions.
+
+## [0.5.0-dev.3] - 2026-11-29
+
+Feature-branch checkpoint `checkpoint/v0.5.0-dev.3`.
+
+### Added
+
+- **DB-Backed Product Details & Package Architecture (`20261129000001_product_details_architecture.sql`):** Replaced static demonstration project copy and `Basic / Standard / Premium` labels with database tables (`delivery_methods`, `project_media`, `project_faqs`, `project_deliverable_files`), `Pro / Elite / Ultimate` editions with stock/availability state, separated delivery method selection (`digital`, `physical_kit`, `hybrid`) and delivery surcharge validation (`validate_project_selection`), and seeded catalog hardware/IoT entries (`esp32-smart-irrigation-controller`, `esp32-weather-monitoring-station`, `smart-greenhouse-monitoring-system`, `iot-water-level-monitoring-system`, `autonomous-line-follower-robot`).
+- **Private Deliverable Authorization (`supabase/functions/project-files/index.ts`):** Added private `project-deliverables` storage bucket, `private` object-path isolation outside PostgREST, `authorize_project_deliverable` PostgreSQL RPC, and short-lived signed download URL issuance strictly for entitled purchasers and admins.
+- **Commercial Product Details UI Components (`src/components/project-detail/`):** Implemented `ProjectGallery` (desktop vertical left thumbnail rail, horizontal mobile thumbnails, hover-to-preview, keyboard arrows, mobile swipe, `object-contain` `4:3` framing, and fullscreen `1.75x` zoom dialog), `ProductPurchaseCard`, `BuyerAssuranceCard` (DB-backed support/revision guarantees), `DesktopPurchaseDock` (animated left sticky summary → interactive buy dock transition when Hero CTA scrolls out of view), `SectionStickyNav` (scroll-spy underline + deep-link history), `ProjectDetailsSections` (one-shot `RevealSection`, progressive specification disclosure > 5 rows, edition comparison matrix, consolidated deliverables & requirements band), `RelatedProjectsSection`, and `MobilePurchaseBar`.
+- **Resources Phase 8 & Auth Lifecycle Hardening:** Added featured technical guides (`20261127140558`, `20261128064231`), project discipline cards, FAQ topic browsing, order-linked ticket support (`20261127155831`), Google sign-in token exchange (`e2e/auth-lifecycle.spec.ts`), and `RESOURCES_PRODUCT_READINESS.md` + `PRODUCT_DETAILS_READINESS.md`.
+- **Automated Verification (`src/catalog/project-details-db.test.ts`, `src/pages/ProjectDetailPage.test.tsx`, `e2e/project-detail.spec.ts`):** Added PGlite RLS/entitlement tests (`3` tests), UI component tests (`8` tests), and Chromium responsive/sticky E2E tests (`6` tests covering `320`–`1920px`, `200%` zoom reflow, hover/swipe/zoom gallery, sticky hero gallery, and animated left dock transition).
+
+### Changed
+
+- Aligned `package.json` platform version to `0.5.0-dev.3` and synchronized governance, architecture, schema, component, and release docs across the codebase.
+- Upgraded homepage hero and navigation visual polish alongside unslop 4px rhythm, icon stroke (`1.5px`), contrast (`Mineral #F1F2EC`, `Alloy #203735`, `Volt #E56B3F`), and translucent sticky `.market-header` backdrop in `src/index.css`.
+- Fixed repository Prettier formatting in `docs/05-security/AUTHENTICATION.md`, `docs/05-security/GOOGLE_SIGN_IN.md`, and `supabase/functions/project-files/index.ts`.
+
+### Verification Summary (`2026-11-29`)
+
+- `npx prettier --check .`: Passed across entire repository.
+- `npx tsc --noEmit`: Passed (0 errors).
+- `npx eslint src/ e2e/`: Passed (0 errors; 27 pre-existing warnings in legacy files outside changed Product Details components).
+- `npx vitest run`: `148/149` passing across `24/25` test files (including `100%` pass on all 11 core/Product Details/auth/cart/cashfree/workspace/resources suites; 1 pre-existing expired `2026-11-18` 7-day draft TTL fixture remains in `src/custom-project/custom-project-state.test.ts`).
+- `npx playwright test`: `98/98` Chromium tests passing across all `11` E2E spec suites.
+- `npm run build`: Production bundle verified cleanly (`ProjectDetailPage` `65.78 kB` / `16.10 kB` gzip).
+
+## [0.5.0-dev.2] - 2026-11-24
+
+Feature-branch checkpoint `checkpoint/v0.5.0-dev.2`.
+
+### Added
+
+- Resources & Support now links searchable guides, categorized buyer help, documentation, and a customer ticket workspace. Hardware, Software, and Hybrid filters apply across guides and technical documentation.
+- Administrators can manage resource publication and assign tickets. Assigned support staff can respond and manage status, and customers can associate an order, reply, track progress, and attach files.
+
+### Fixed
+
+- Restricted documentation references the catalog's text project IDs. The migration also accepts IDs that are not UUIDs.
+
+### Security
+
+- Private file downloads use short-lived links after ticket ownership or purchase entitlement checks. The support migration adds RLS, request and attachment limits, and audit records. Staff replies and status changes reuse the existing in-app and preference-aware notification flow.
+
+## [0.5.0-dev.1] - 2026-11-24
+
+Feature-branch checkpoint `checkpoint/v0.5.0-dev.1`.
+
+- Sign In and Create Account share a compact form and an illustrated engineering workspace. The drawing and sample file list are explicitly labelled as a preview. [Browser evidence](docs/07-testing/CUSTOMER_WORKSPACE_REBUILD.md#sign-in-and-create-account)
+
+### Added
+
+- A published Supabase project catalog powers storefront search and project details. Local development can show 18 labeled test listings and complete a browser-only cart, checkout, and receipt flow with sample prices.
+- Catalog cards support approved project-specific images, package starting prices, delivery formats, and key deliverables. Package details show included support and revision terms. Custom builds link to a prefilled quote request.
+- A customer workspace for orders, project packages, engineering briefs, support tickets and staff replies. Students can save optional academic details, private hardware delivery addresses and preferred project categories. The workspace migration enforces ownership and limits customer writes to the fields each workflow needs.
+- Public project guidance, customer FAQs and an About page, reachable from the header and drawer.
+- Customer account access through Supabase Auth with email and password, email confirmation, password recovery, and protected account settings. The header and mobile drawer show actions for the verified session, and password sign-in preserves the browser cart.
+- Google sign-in through the existing Supabase session flow, plus client notification preferences and a server-only Firebase delivery worker.
+- A Resources and Support prototype with client-side search, guides, documentation, FAQs, and an entry point to customer support.
+
+### Changed
+
+- The About page now uses one engineering illustration, a side-by-side comparison of ready-made and custom projects, and a short checklist for package contents, delivery, and support.
+- The Custom Development brief now starts higher on mobile and uses a wider desktop form, editable completed steps, clearer required fields, visible draft-save feedback, and a more readable review and attachment area. Compact progress and action bars give the fields more room, and PDF download is available in the review and receipt content.
+- The project catalog uses independent desktop filter and listing panes, with search, sorting, result counts, and pagination visible. Smaller screens use document scrolling, a sticky filter and sort row, and a filter drawer. Applied filters can be removed individually or cleared together.
+- Catalog cards, filter groups, and the desktop and mobile navigation use restrained motion. Native smooth scrolling follows the reduced-motion preference.
+- The header now shares the same search and cart layout before and after sign-in. The verified account adds a reply indicator and grouped account links. Sign-in and signup pair task-specific introductions with responsive form cards and an optional remembered email on sign-in, and protected links return customers to the requested page. [Implementation and browser evidence](docs/07-testing/CUSTOMER_WORKSPACE_REBUILD.md)
 - Reworked public navigation around project search and category discovery. The header now links to the working custom development form and homepage process section, and the compact layout keeps the live cart visible without clipping at narrow widths.
+
+### Fixed
+
+- Browser Back and the project detail return link restore the catalog query, filters, page, and scroll position.
+- The default localhost Projects route shows the development catalog when Supabase has no published listings. Empty carts open an empty checkout, and test orders stay separate from Cashfree.
 
 ### Security & Remediation (`2026-11-18` — Codex Review Findings Remediation)
 

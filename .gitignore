@@ -30,6 +30,7 @@ coverage/
 # Temporary files
 .tmp-*
 .claude-replay.*
+/supabase/.temp/
 
 # Figma Make design context (generated, not source)
 /.figma/design-context/

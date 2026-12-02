@@ -1,8 +1,8 @@
 # Database Schema Specification — LevUp Projects
 
-**Document Status:** Baseline / Proposed PostgreSQL Schema  
-**Database Engine:** PostgreSQL 16 (via Supabase)  
-**Last Updated:** 2026-11-17
+**Document Status:** Active Migration Schema (`checkpoint/v0.5.0-dev.3`)  
+**Database Engine:** PostgreSQL 16 (via Supabase, 12 sequential migrations through `20261129000001_product_details_architecture.sql`)  
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -93,17 +93,26 @@ CREATE TABLE public.projects (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 
--- 5. PACKAGES (Tiers: Basic, Standard, Premium)
+-- 5. PACKAGES (Tiers refactored in 20261129000001 to Pro, Elite, Ultimate + delivery controls)
 CREATE TABLE public.project_packages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id TEXT NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-    name TEXT NOT NULL CHECK (name IN ('Basic', 'Standard', 'Premium')),
+    name TEXT NOT NULL CHECK (name IN ('Pro', 'Elite', 'Ultimate')),
+    edition_rank SMALLINT NOT NULL DEFAULT 1 CHECK (edition_rank BETWEEN 1 AND 3),
     price_paise INT NOT NULL CHECK (price_paise >= 0),
     short_description TEXT NOT NULL,
     deliverables TEXT[] NOT NULL,
     free_revisions INT NOT NULL DEFAULT 1,
     revision_window_days INT NOT NULL DEFAULT 14,
     support_days INT NOT NULL DEFAULT 14,
+    is_available BOOLEAN NOT NULL DEFAULT true,
+    stock_status TEXT NOT NULL DEFAULT 'in_stock' CHECK (stock_status IN ('in_stock', 'limited', 'out_of_stock')),
+    delivery_estimate TEXT NOT NULL DEFAULT 'Instant digital access',
+    support_summary TEXT NOT NULL DEFAULT '',
+    allowed_delivery_methods TEXT[] NOT NULL DEFAULT ARRAY['digital']::TEXT[],
+    delivery_fees_paise JSONB NOT NULL DEFAULT '{"digital": 0}'::jsonb,
+    feature_matrix JSONB NOT NULL DEFAULT '{}'::jsonb,
+    footnote TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
     UNIQUE(project_id, name)
 );
@@ -183,3 +192,16 @@ CREATE TABLE public.audit_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 ```
+
+---
+
+## 3. Extended Migrations (Customer Workspace, Resources & Product Details)
+
+Sequential migrations extending `20261118000001_initial_schema.sql`:
+
+- `20261118000002_security_hardening.sql` — parameterless `public.is_admin()`, payment-state write guards, audit allowlisting.
+- `20261119150227_customer_workspace.sql` — private profile academic/address extensions, request status views, order item protections.
+- `20261122000001_notifications.sql`, `20261122000002_notification_controls.sql` — notification inbox, read receipts, push tokens, consent columns.
+- `20261122000003_custom_project_references.sql`, `20261122000004_custom_brief_progressive.sql` — custom requisition draft fields & attachments.
+- `20261124123749_resources_support.sql`, `20261127140558_resource_search_suggestions.sql`, `20261127155831_complete_order_support.sql`, `20261128064231_resources_faq_topics.sql` — published guides, FAQs, indexed suggestion search, buyer/staff support tickets, order linkage, and private `resource-files` storage authorization.
+- `20261129000001_product_details_architecture.sql` — `public.delivery_methods`, `public.project_media`, `public.project_faqs`, `public.project_deliverable_files`, private `project-deliverables` storage bucket & `private` object-path table, `validate_project_selection`, and `authorize_project_deliverable` RPCs.

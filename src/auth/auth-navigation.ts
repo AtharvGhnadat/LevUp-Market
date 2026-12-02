@@ -1,16 +1,23 @@
+import { customerRoutes } from "@/workspace/navigation";
 import { to } from "@/lib/routes";
+import { idPattern, staffPaths, ticketDetailPattern, ticketPath } from "@/resources/model";
 
-const defaultDestination = "/account";
+const defaultDestination = "/dashboard";
 const returnPaths = new Set([
   "/",
-  "/account",
+  ...customerRoutes.map((route) => route.href),
   "/cart",
   "/checkout",
+  "/checkout/return",
   "/custom-project",
   "/projects",
+  "/resources/support",
+  ticketPath,
+  ...staffPaths,
 ]);
 const returnStorageKey = "levup-auth-return-v1";
-const recoveryStorageKey = "levup-auth-recovery-v1";
+const recoveryStorageKey = "levup-auth-recovery-v2";
+const legacyRecoveryStorageKey = "levup-auth-recovery-v1";
 const returnLifetime = 60 * 60 * 1000;
 
 export function safeAuthDestination(value: string | null): string {
@@ -30,10 +37,14 @@ export function safeAuthDestination(value: string | null): string {
     const origin = "https://levup.invalid";
     const url = new URL(value, origin);
     const path = value.split(/[?#]/, 1)[0];
+    const ticketId = ticketDetailPattern.exec(path)?.[1];
     if (
       url.origin !== origin ||
       path !== url.pathname ||
-      (!returnPaths.has(path) && !/^\/projects\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path))
+      (!returnPaths.has(path) &&
+        !/^\/projects\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) &&
+        !/^\/resources\/docs\/projects\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) &&
+        !(ticketId && idPattern.test(ticketId)))
     ) {
       return defaultDestination;
     }
@@ -88,18 +99,28 @@ export function consumeAuthDestination(): string {
   return defaultDestination;
 }
 
-export function setRecoveryAccount(userId: string | null) {
+export function setRecoverySession(sessionId: string | null) {
   try {
-    if (userId) window.localStorage.setItem(recoveryStorageKey, userId);
+    if (sessionId) window.localStorage.setItem(recoveryStorageKey, sessionId);
     else window.localStorage.removeItem(recoveryStorageKey);
+    window.localStorage.removeItem(legacyRecoveryStorageKey);
   } catch {
     // A blocked storage API cannot invalidate the provider's current session.
   }
 }
 
-export function isRecoveryAccount(userId: string): boolean {
+export function isRecoverySession(sessionId: string | null, restoredUserId?: string): boolean {
+  if (!sessionId) return false;
   try {
-    return window.localStorage.getItem(recoveryStorageKey) === userId;
+    if (window.localStorage.getItem(recoveryStorageKey) === sessionId) return true;
+    if (
+      restoredUserId &&
+      window.localStorage.getItem(legacyRecoveryStorageKey) === restoredUserId
+    ) {
+      setRecoverySession(sessionId);
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

@@ -1,0 +1,6 @@
+project_id = "levup-market"
+
+[functions.commerce]
+# Browser actions validate Supabase Auth in the handler. Cashfree signs its own requests.
+verify_jwt = false
+static_files = ["./functions/commerce/fonts/*.ttf"]

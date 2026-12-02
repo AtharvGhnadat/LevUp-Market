@@ -11,6 +11,9 @@ import {
   saveCustomProjectDraft,
   validateAttachmentCandidate,
   validateCustomProjectForm,
+  validateEngineeringBrief,
+  validateBriefStep,
+  buildWorkspaceBrief,
   type CustomProjectFormState,
 } from "./custom-project-state";
 
@@ -36,13 +39,24 @@ function validState(): CustomProjectFormState {
 }
 
 describe("custom-project-state validation", () => {
+  it("uses the verified owner for a workspace brief and keeps guest contact validation", () => {
+    const draft = { ...validState(), contactName: "", contactEmail: "", contactPhone: "" };
+    const day = new Date("2026-11-18");
+    expect(validateEngineeringBrief(draft, day)).toEqual({});
+    expect(Object.keys(validateCustomProjectForm(draft, day)).sort()).toEqual([
+      "contactEmail",
+      "contactName",
+      "contactPhone",
+    ]);
+  });
+
   it("reports clear errors for an empty form", () => {
     const errors = validateCustomProjectForm(emptyCustomProjectForm, new Date("2026-11-18"));
     expect(errors.title).toBeDefined();
     expect(errors.category).toBeDefined();
     expect(errors.requirements).toBeDefined();
     expect(errors.expectedFunctionality).toBeDefined();
-    expect(errors.budgetRange).toBeDefined();
+    expect(errors.budgetRange).toBeUndefined();
     expect(errors.targetDeliveryDate).toBeDefined();
     expect(errors.contactName).toBeDefined();
     expect(errors.contactEmail).toBeDefined();
@@ -75,6 +89,29 @@ describe("custom-project-state validation", () => {
     expect(errors.targetDeliveryDate).toMatch(/past/i);
     expect(errors.contactEmail).toMatch(/valid email/i);
     expect(errors.contactPhone).toMatch(/10-digit/i);
+  });
+
+  it("accepts an idea when technical details and budget are unknown", () => {
+    const draft: CustomProjectFormState = {
+      ...emptyCustomProjectForm,
+      classification: "hybrid",
+      title: "Garden monitor",
+      requirements: "Read the soil moisture.",
+      expectedFunctionality: "Avoid overwatering.",
+      timelineChoice: "not-sure",
+      projectPurpose: "Personal",
+      contactName: "Sample Customer",
+      guidance: true,
+      deliverables: [],
+    };
+    for (const step of [0, 1, 2, 3]) expect(validateBriefStep(draft, step)).toEqual({});
+    expect(buildWorkspaceBrief(draft).specification).toMatchObject({
+      targetDeliveryDate: null,
+      briefDetails: { timelineChoice: "not-sure", projectPurpose: "Personal", guidance: true },
+    });
+    expect(
+      validateBriefStep({ ...draft, referenceUrl: "javascript:invalid" }, 0).referenceUrl,
+    ).toBeDefined();
   });
 
   it("filters hardware-only deliverables out for software classification", () => {
@@ -123,19 +160,21 @@ describe("custom-project-state attachments, prefill, draft, and export", () => {
     };
 
     const state = validState();
+    const withinTtl = new Date("2026-11-20T12:00:00Z");
     const savedAt = saveCustomProjectDraft(mockStorage, state, new Date("2026-11-18T12:00:00Z"));
     expect(savedAt).toBe("2026-11-18T12:00:00.000Z");
 
-    const loaded = loadCustomProjectDraft(mockStorage);
+    const loaded = loadCustomProjectDraft(mockStorage, withinTtl);
     expect(loaded?.state.title).toBe(state.title);
     expect(loaded?.savedAt).toBe(savedAt);
 
+    clearCustomProjectDraft(mockStorage);
+    expect(loadCustomProjectDraft(mockStorage, withinTtl)).toBeNull();
+
     // Test TTL expiry (older than 7 days)
+    saveCustomProjectDraft(mockStorage, state, new Date("2026-11-18T12:00:00Z"));
     const eightDaysLater = new Date("2026-11-26T13:00:00Z");
     expect(loadCustomProjectDraft(mockStorage, eightDaysLater)).toBeNull();
-
-    clearCustomProjectDraft(mockStorage);
-    expect(loadCustomProjectDraft(mockStorage)).toBeNull();
   });
 
   it("builds a clean JSON export marked explicitly as frontend prototype only", () => {

@@ -1,147 +1,114 @@
-import { load } from "@cashfreepayments/cashfree-js";
-import { to } from "@/lib/routes";
+import { load, type CashfreeInstance } from "@cashfreepayments/cashfree-js";
+import { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from "@/lib/supabase-config";
+import { getSupabaseClient } from "@/lib/supabase";
+import { requestDeadline } from "@/lib/request-deadline";
+import type {
+  GatewayMode,
+  OrderPayment,
+  PaymentSession,
+  Quote,
+  Selection,
+  DeliveryAddress,
+} from "../../supabase/functions/_shared/commerce-types";
 
-let cashfreeInstancePromise: Promise<unknown> | null = null;
-
-export async function getCashfreeInstance() {
-  if (!cashfreeInstancePromise) {
-    cashfreeInstancePromise = load({
-      mode: "sandbox",
-    });
+export class CheckoutError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
   }
-  return cashfreeInstancePromise;
 }
+export type QuoteResponse = { quote: Quote; paymentsEnabled: boolean; mode: GatewayMode | null };
+type StartResult = PaymentSession | { orderId: string; existing: true };
 
-export type CheckoutCustomerDetails = {
-  customerId: string;
-  customerName: string;
-  customerEmail: string;
-  customerPhone: string;
-};
-
-export type CreateOrderClientPayload = {
-  orderAmount?: number;
-  items?: Array<{ slug: string; packageName?: string; addOnIds?: string[] }>;
-  customerDetails: CheckoutCustomerDetails;
-  projectSlug?: string;
-  projectTitle?: string;
-  orderMeta?: {
-    returnUrl?: string;
-  };
-  idempotencyKey?: string;
-};
-
-export type OrderCreatedResult = {
-  order_id: string;
-  payment_session_id: string;
-  order_status: string;
-  order_amount: number;
-  order_currency: string;
-};
-
-export type OrderVerificationResult = {
-  order_id: string;
-  order_status: "ACTIVE" | "PAID" | "EXPIRED" | "TERMINATED" | "FAILED";
-  order_amount: number;
-  order_currency: string;
-  created_at?: string;
-  payments?: Array<{
-    payment_id: string;
-    payment_status: "SUCCESS" | "FAILED" | "PENDING";
-    payment_amount: number;
-    payment_time: string;
-    payment_method: string;
-  }>;
-};
-
-export async function getPaymentGatewayStatus(): Promise<{
-  enabled: boolean;
-  environment: string;
-  rotationStatus: string;
-}> {
-  try {
-    const res = await fetch("/api/payments/cashfree/status");
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // Fallback to disabled
+async function request(action: string, body: unknown, signedIn: boolean, signal?: AbortSignal) {
+  if (!isSupabaseConfigured())
+    throw new CheckoutError("Checkout is temporarily unavailable.", "UNAVAILABLE");
+  const key = getSupabaseAnonKey();
+  const headers = new Headers({ "Content-Type": "application/json", apikey: key });
+  if (signedIn) {
+    const { data, error } = await getSupabaseClient().auth.getSession();
+    if (error || !data.session) throw new CheckoutError("Sign in to continue.", "SIGN_IN");
+    headers.set("Authorization", "Bearer " + data.session.access_token);
   }
-  return {
-    enabled: false,
-    environment: "sandbox",
-    rotationStatus: "PENDING_NOT_CONFIRMED",
-  };
-}
-
-/**
- * Initiates order creation with the server and triggers Cashfree Checkout.
- */
-export async function launchCashfreeCheckout(
-  payload: CreateOrderClientPayload,
-  redirectTarget: "_modal" | "_self" = "_modal",
-): Promise<OrderCreatedResult> {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const returnUrl =
-    payload.orderMeta?.returnUrl || `${origin}${to("/checkout/return")}?order_id={order_id}`;
-
-  const res = await fetch("/api/payments/cashfree/create-order", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const response = await fetch(
+    getSupabaseUrl().replace(/\/+$/, "") + "/functions/v1/commerce/" + action,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: requestDeadline(25_000, signal),
+      cache: "no-store",
     },
-    body: JSON.stringify({
-      ...payload,
-      orderMeta: {
-        returnUrl,
-      },
-    }),
-  });
-
-  if (!res.ok) {
-    const errorJson = await res.json().catch(() => ({}));
-    if (res.status === 503) {
-      throw new Error(
-        errorJson.error || "Payment processing is currently disabled pending credential rotation.",
-      );
-    }
-    throw new Error(errorJson.error || `Payment session creation failed with status ${res.status}`);
+  );
+  if (!response.ok) {
+    const result = (await response.json().catch(() => null)) as {
+      error?: string;
+      code?: string;
+    } | null;
+    throw new CheckoutError(
+      result?.error ?? "Checkout is temporarily unavailable.",
+      result?.code ?? "UNAVAILABLE",
+    );
   }
-
-  const orderData = (await res.json()) as OrderCreatedResult;
-
-  if (!orderData.payment_session_id) {
-    throw new Error("Cashfree did not return a valid payment_session_id");
-  }
-
-  // Load and launch Cashfree checkout
-  const cashfree = (await getCashfreeInstance()) as {
-    checkout: (options: { paymentSessionId: string; redirectTarget: string }) => Promise<void>;
-  };
-
-  await cashfree.checkout({
-    paymentSessionId: orderData.payment_session_id,
-    redirectTarget,
-  });
-
-  return orderData;
+  return response;
 }
 
-/**
- * Fetches order verification details for a given Cashfree order ID.
- */
-export async function verifyPaymentStatus(orderId: string): Promise<OrderVerificationResult> {
-  const res = await fetch(
-    `/api/payments/cashfree/verify-order?order_id=${encodeURIComponent(orderId)}`,
-  );
+export async function quoteCart(items: Selection[], pin: string | null, signal?: AbortSignal) {
+  return (await request("quote", { items, pin }, false, signal)).json() as Promise<QuoteResponse>;
+}
 
-  if (!res.ok) {
-    const errorJson = await res.json().catch(() => ({}));
-    if (res.status === 503) {
-      throw new Error("Payment verification is currently disabled.");
-    }
-    throw new Error(errorJson.error || `Failed to verify order status with code ${res.status}`);
+export async function startCheckout(input: {
+  items: Selection[];
+  reviewedQuote: Quote;
+  name: string;
+  phone: string;
+  shipping: DeliveryAddress | null;
+  billing: (DeliveryAddress & { business?: string; taxId?: string }) | "shipping" | null;
+}) {
+  return (await request("start", input, true)).json() as Promise<StartResult>;
+}
+
+export async function paymentStatus(orderId: string, signal?: AbortSignal) {
+  return (await request("status", { orderId }, true, signal)).json() as Promise<OrderPayment>;
+}
+
+export async function resumeCheckout(orderId: string) {
+  return (await request("resume", { orderId }, true)).json() as Promise<PaymentSession>;
+}
+
+const instances = new Map<GatewayMode, Promise<CashfreeInstance>>();
+export async function openCashfree(session: PaymentSession) {
+  let sdk = instances.get(session.mode);
+  if (!sdk) {
+    sdk = load({ mode: session.mode }).catch((error: unknown) => {
+      instances.delete(session.mode);
+      throw error;
+    });
+    instances.set(session.mode, sdk);
   }
+  const cashfree = await sdk;
+  const result = await cashfree.checkout({
+    paymentSessionId: session.sessionId,
+    redirectTarget: "_self",
+  });
+  if (result && typeof result === "object" && "error" in result && result.error) {
+    throw new CheckoutError(
+      "Cashfree did not open. Check the saved order before retrying.",
+      "GATEWAY",
+    );
+  }
+}
 
-  return (await res.json()) as OrderVerificationResult;
+export async function downloadReceipt(orderId: string) {
+  const response = await request("receipt", { orderId }, true);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "LevUp-receipt-" + orderId + ".pdf";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

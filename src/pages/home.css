@@ -1,0 +1,56 @@
+.home-hero {
+  --hero-header-offset: 4rem;
+}
+
+@media (min-width: 360px) {
+  .home-hero {
+    --hero-header-offset: 4.25rem;
+  }
+}
+
+@media (min-width: 40rem) {
+  .home-hero {
+    --hero-header-offset: 4.875rem;
+  }
+}
+
+@media (min-width: 75rem) {
+  .home-hero {
+    --hero-header-offset: 5.625rem;
+  }
+}
+
+@media (min-width: 88rem) {
+  .home-hero {
+    --hero-header-offset: 6rem;
+  }
+}
+
+.home-hero-stage {
+  background-color: #f3f4ee;
+  background-image:
+    radial-gradient(ellipse at 50% 54%, rgb(255 255 255 / 0.72) 0%, transparent 74%),
+    linear-gradient(to right, rgb(32 55 53 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(32 55 53 / 0.045) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    24px 24px,
+    24px 24px;
+  background-position:
+    center,
+    -1px -1px,
+    -1px -1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero-image {
+    animation: home-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes home-arrive {
+  from {
+    opacity: 0.82;
+    translate: 0 12px;
+  }
+}

@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
+import type { CatalogOption } from "@/catalog/filter-options";
 
 export function FilterGroup({
   title,
@@ -13,8 +14,8 @@ export function FilterGroup({
   defaultOpen?: boolean;
 }) {
   return (
-    <details className="group border-b border-line py-4" open={defaultOpen}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-display text-[0.875rem] font-bold text-ink [&::-webkit-details-marker]:hidden">
+    <details className="group border-b border-line last:border-b-0" open={defaultOpen}>
+      <summary className="mx-1 flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-2 text-sm font-semibold text-ink hover:bg-mineral [&::-webkit-details-marker]:hidden">
         <span>
           {title}
           {count > 0 && (
@@ -25,10 +26,10 @@ export function FilterGroup({
         </span>
         <ChevronDown
           aria-hidden="true"
-          className="h-4 w-4 text-muted transition-transform group-open:rotate-180"
+          className="size-4 shrink-0 text-muted group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150"
         />
       </summary>
-      <div className="pt-3">{children}</div>
+      <div className="catalog-filter-options px-1 pb-2">{children}</div>
     </details>
   );
 }
@@ -40,24 +41,32 @@ export function CheckboxOptions({
   onToggle,
 }: {
   name: string;
-  options: Array<{ value: string; label: string }>;
+  options: CatalogOption[];
   selected: string[];
   onToggle: (value: string) => void;
 }) {
   return (
-    <ul className="space-y-2.5">
+    <ul>
       {options.map((option) => (
         <li key={option.value}>
-          <label className="group/option flex min-h-6 cursor-pointer items-start gap-2.5 text-[0.8125rem] leading-5 text-muted hover:text-ink">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[0.8125rem] leading-4 text-alloy hover:bg-mineral has-checked:bg-volt-tint lg:min-h-8">
             <input
               type="checkbox"
               name={name}
               value={option.value}
               checked={selected.includes(option.value)}
+              aria-description={
+                option.count === undefined ? undefined : `${option.count} matching projects`
+              }
               onChange={() => onToggle(option.value)}
-              className="mt-0.5 h-4 w-4 shrink-0 appearance-none rounded-xs border border-ink/25 bg-white checked:border-copper-action checked:bg-copper-action checked:bg-[url('data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2016%2016%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22m4%208%202.5%202.5L12%205%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%222%22/%3E%3C/svg%3E')] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+              className="size-4 shrink-0 accent-alloy"
             />
-            <span>{option.label}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{option.label}</span>
+            {option.count !== undefined && (
+              <span aria-hidden="true" className="shrink-0 text-xs text-muted tabular-nums">
+                {option.count}
+              </span>
+            )}
           </label>
         </li>
       ))}

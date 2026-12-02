@@ -1,13 +1,9 @@
-import { ChevronDown, X } from "lucide-react";
+import { BookOpen, Compass, FolderKanban, Info, Wrench, X } from "lucide-react";
 import type { MouseEvent, Ref } from "react";
-import {
-  allProjectsLink,
-  currentProjectLink,
-  primaryNav,
-  projectCategoryLinks,
-} from "@/data/navigation";
+import { primaryNav, primaryNavCurrent } from "@/data/navigation";
 import { to } from "@/lib/routes";
-import { AccountNavigation } from "./AccountNavigation";
+import { resourceNavCurrent } from "@/resources/navigation";
+import { ResourceLink } from "./ResourceLink";
 
 type Props = {
   ref: Ref<HTMLDialogElement>;
@@ -16,9 +12,13 @@ type Props = {
   onClose: () => void;
 };
 
-export function MobileMenu({ ref, currentPath, currentHref, onClose }: Props) {
-  const selectedHref = currentProjectLink(currentPath, window.location.search);
+const primaryIcons: Record<string, typeof Wrench> = {
+  "/projects": FolderKanban,
+  "/custom-project": Wrench,
+  "/#how-it-works": Compass,
+};
 
+export function MobileMenu({ ref, currentPath, currentHref, onClose }: Props) {
   function onClick(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) {
       event.currentTarget.close();
@@ -45,10 +45,10 @@ export function MobileMenu({ ref, currentPath, currentHref, onClose }: Props) {
       aria-labelledby="mobile-menu-title"
       onClose={onClose}
       onClick={onClick}
-      className="nav-dialog nav-drawer max-w-none overflow-y-auto rounded-lg border border-line bg-mineral p-0 text-alloy shadow-card"
+      className="nav-dialog nav-drawer max-w-none overflow-y-auto rounded-xl border border-line bg-mineral p-0 text-alloy shadow-panel"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-mineral px-4 py-2">
-        <h2 id="mobile-menu-title" className="text-lg font-semibold">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-4 py-2.5">
+        <h2 id="mobile-menu-title" className="font-display text-base font-bold text-alloy">
           Site navigation
         </h2>
         <button
@@ -62,47 +62,56 @@ export function MobileMenu({ ref, currentPath, currentHref, onClose }: Props) {
         </button>
       </div>
 
-      <nav aria-label="Mobile" className="p-2">
-        <div className="mb-2 border-b border-line pb-2 pt-1">
-          <AccountNavigation mobile currentPath={currentPath} />
-        </div>
-        <ul>
-          <li className="mb-1 border-b border-line pb-1">
-            <details className="group">
-              <summary className="nav-panel-link cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden">
-                Projects
-                <ChevronDown
-                  aria-hidden="true"
-                  className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-180"
-                  strokeWidth={1.75}
-                />
-              </summary>
-              <ul className="space-y-1 border-s border-line pb-1 ms-3 ps-2">
-                {[allProjectsLink, ...projectCategoryLinks].map(({ href, label }) => (
-                  <li key={href}>
-                    <a
-                      href={to(href)}
-                      aria-current={selectedHref === href ? "page" : undefined}
-                      className="nav-panel-link"
-                    >
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
+      <nav aria-label="Mobile" className="p-3">
+        <h3 className="nav-group-title pt-1">Explore</h3>
+        <ul className="space-y-0.5">
+          {primaryNav.map(({ label, href }) => {
+            const Icon = primaryIcons[href] ?? Compass;
+            return (
+              <li key={href}>
+                <a
+                  href={to(href)}
+                  aria-current={primaryNavCurrent(href, currentHref)}
+                  className="nav-panel-link gap-3"
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className="size-[18px] shrink-0 text-muted"
+                    strokeWidth={1.75}
+                  />
+                  <span>{label}</span>
+                </a>
+              </li>
+            );
+          })}
+          <li>
+            <ResourceLink
+              href="/resources"
+              className="nav-panel-link gap-3"
+              aria-current={resourceNavCurrent(currentPath)}
+            >
+              <BookOpen
+                aria-hidden="true"
+                className="size-[18px] shrink-0 text-muted"
+                strokeWidth={1.75}
+              />
+              <span>Resources</span>
+            </ResourceLink>
           </li>
-          {primaryNav.map(({ label, href }) => (
-            <li key={href}>
-              <a
-                href={to(href)}
-                aria-current={currentHref === href ? "page" : undefined}
-                className="nav-panel-link"
-              >
-                {label}
-              </a>
-            </li>
-          ))}
+          <li>
+            <a
+              className="nav-panel-link gap-3"
+              aria-current={currentPath === "/about" ? "page" : undefined}
+              href={to("/about")}
+            >
+              <Info
+                aria-hidden="true"
+                className="size-[18px] shrink-0 text-muted"
+                strokeWidth={1.75}
+              />
+              <span>About</span>
+            </a>
+          </li>
         </ul>
       </nav>
     </dialog>
