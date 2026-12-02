@@ -8,18 +8,26 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import { isPreviewProjectSlug } from "@/catalog/catalog-state";
 
 /**
- * Client-side cart foundation. Stores configuration snapshots in this browser only.
- * The PRD's server-validated cart, pricing and checkout replace this when the
- * commerce backend is connected — nothing here creates an order or takes payment.
+ * Browser-local selections. Checkout fetches current prices and availability from Supabase.
  */
+export type CartDeliveryMethod = "digital" | "physical_kit" | "hybrid";
+
 export type CartConfiguration = {
+  projectId?: string;
+  imageUrl?: string;
   packageId?: string;
   packageName?: string;
+  deliveryMethod?: CartDeliveryMethod;
+  deliveryMethodLabel?: string;
+  deliveryEstimate?: string;
+  requiresShippingAddress?: boolean;
   selectedAddOnIds?: string[];
   quotedAddOnIds?: string[];
   packagePrice?: number;
+  deliveryFeePaise?: number;
   paidAddOnsTotal?: number;
   configurationTotal?: number;
 };
@@ -36,7 +44,7 @@ type CartContextValue = {
   count: number;
   has: (slug: string) => boolean;
   add: (slug: string, title: string, configuration?: CartConfiguration) => void;
-  remove: (slug: string) => void;
+  remove: (...slugs: string[]) => void;
 };
 
 const STORAGE_KEY = "levup-cart-preview";
@@ -104,16 +112,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return next;
       });
       announce(
-        configuration
-          ? `${title} (${configuration.packageName}) configuration saved to your cart. Checkout is not available yet.`
-          : `${title} added to your cart. Checkout is not available yet.`,
+        isPreviewProjectSlug(slug)
+          ? `${title} added to your cart for test checkout.`
+          : configuration?.packageName
+            ? configuration.deliveryMethodLabel
+              ? `${title} (${configuration.packageName} · ${configuration.deliveryMethodLabel}) saved to your cart.`
+              : `${title} (${configuration.packageName}) configuration saved to your cart.`
+            : `${title} added to your cart.`,
       );
     },
     [announce],
   );
 
   const remove = useCallback(
-    (slug: string) => setItems((prev) => prev.filter((item) => item.slug !== slug)),
+    (...slugs: string[]) => setItems((prev) => prev.filter((item) => !slugs.includes(item.slug))),
     [],
   );
 

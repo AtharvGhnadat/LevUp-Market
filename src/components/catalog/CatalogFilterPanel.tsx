@@ -1,162 +1,116 @@
-import type { CatalogFilters } from "@/catalog/catalog-state";
-import { toggleArrayValue } from "@/catalog/catalog-state";
-import {
-  categoryOptions,
-  deliverableOptions,
-  deliveryOptions,
-  difficultyOptions,
-  projectTypeOptions,
-  technologyOptions,
-} from "@/catalog/filter-options";
+import { useId } from "react";
+import { toggleArrayValue, type CatalogFilters } from "@/catalog/catalog-state";
+import { filterGroups, type CatalogOptions } from "@/catalog/filter-options";
 import { CheckboxOptions, FilterGroup } from "./FilterGroup";
 
 export function CatalogFilterPanel({
   filters,
+  options,
   onChange,
 }: {
   filters: CatalogFilters;
+  options: CatalogOptions;
   onChange: (filters: CatalogFilters) => void;
 }) {
-  const toggle = (key: keyof CatalogFilters, value: string) => {
-    const values = filters[key] as string[];
-    onChange({ ...filters, [key]: toggleArrayValue(values, value) });
-  };
+  const groupName = useId();
+  const [category, ...secondaryGroups] = filterGroups;
+
+  function renderGroup({ key, title, open }: (typeof filterGroups)[number]) {
+    if (!options[key].length) return null;
+    return (
+      <FilterGroup
+        key={key}
+        title={title}
+        count={filters[key].length}
+        defaultOpen={open || filters[key].length > 0}
+      >
+        <CheckboxOptions
+          name={key}
+          options={options[key]}
+          selected={filters[key]}
+          onToggle={(value) =>
+            onChange({ ...filters, [key]: toggleArrayValue(filters[key], value) })
+          }
+        />
+      </FilterGroup>
+    );
+  }
 
   return (
     <div>
-      <FilterGroup title="Project Category" count={filters.categories.length}>
-        <CheckboxOptions
-          name="category"
-          options={categoryOptions}
-          selected={filters.categories}
-          onToggle={(value) => toggle("categories", value)}
-        />
-      </FilterGroup>
-      <FilterGroup title="Project Type" count={filters.projectTypes.length}>
-        <CheckboxOptions
-          name="project-type"
-          options={projectTypeOptions}
-          selected={filters.projectTypes}
-          onToggle={(value) => toggle("projectTypes", value)}
-        />
-      </FilterGroup>
-      <FilterGroup title="Delivery Type" count={filters.deliveryTypes.length}>
-        <CheckboxOptions
-          name="delivery"
-          options={deliveryOptions}
-          selected={filters.deliveryTypes}
-          onToggle={(value) => toggle("deliveryTypes", value)}
-        />
-      </FilterGroup>
+      {renderGroup(category)}
       <FilterGroup
-        title="Price Range"
-        count={(filters.minPrice ? 1 : 0) + (filters.maxPrice ? 1 : 0)}
+        title="Price range"
+        count={Number(Boolean(filters.minPrice)) + Number(Boolean(filters.maxPrice))}
+        defaultOpen={Boolean(filters.minPrice || filters.maxPrice)}
       >
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 px-2">
           <PriceField
-            id="min-price"
-            label="Minimum"
+            label="Minimum (INR)"
             value={filters.minPrice}
-            onChange={(value) => onChange({ ...filters, minPrice: value })}
+            onChange={(minPrice) => onChange({ ...filters, minPrice })}
           />
           <PriceField
-            id="max-price"
-            label="Maximum"
+            label="Maximum (INR)"
             value={filters.maxPrice}
-            onChange={(value) => onChange({ ...filters, maxPrice: value })}
+            onChange={(maxPrice) => onChange({ ...filters, maxPrice })}
           />
         </div>
-        <p className="mt-2 text-[0.6875rem] text-muted">Enter values in INR.</p>
       </FilterGroup>
-      <FilterGroup title="Technology" count={filters.technologies.length}>
-        <CheckboxOptions
-          name="technology"
-          options={technologyOptions}
-          selected={filters.technologies}
-          onToggle={(value) => toggle("technologies", value)}
-        />
-      </FilterGroup>
-      <FilterGroup title="Difficulty" count={filters.difficulties.length}>
-        <CheckboxOptions
-          name="difficulty"
-          options={difficultyOptions}
-          selected={filters.difficulties}
-          onToggle={(value) => toggle("difficulties", value)}
-        />
-      </FilterGroup>
+      {secondaryGroups.map(renderGroup)}
       <FilterGroup
-        title="Available Deliverables"
-        count={filters.deliverables.length}
-        defaultOpen={false}
+        title="Customization"
+        count={filters.customization ? 1 : 0}
+        defaultOpen={Boolean(filters.customization)}
       >
-        <CheckboxOptions
-          name="deliverable"
-          options={deliverableOptions}
-          selected={filters.deliverables}
-          onToggle={(value) => toggle("deliverables", value)}
-        />
-      </FilterGroup>
-      <FilterGroup title="Customization Availability" count={filters.customization ? 1 : 0}>
-        <div className="space-y-2.5">
-          {[
-            { value: "offered", label: "Customization offered" },
-            { value: "not-offered", label: "No customization" },
-          ].map((option) => (
-            <label
-              key={option.value}
-              className="flex min-h-6 cursor-pointer items-center gap-2.5 text-[0.8125rem] text-muted hover:text-ink"
-            >
-              <input
-                type="radio"
-                name="customization"
-                checked={filters.customization === option.value}
-                onChange={() =>
-                  onChange({
-                    ...filters,
-                    customization:
-                      filters.customization === option.value
-                        ? null
-                        : (option.value as CatalogFilters["customization"]),
-                  })
-                }
-                className="h-4 w-4 accent-copper-action"
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
+        {(
+          [
+            [null, "Any project"],
+            ["offered", "Customization offered"],
+            ["not-offered", "No customization"],
+          ] as const
+        ).map(([value, label]) => (
+          <label
+            key={label}
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-[0.8125rem] text-alloy hover:bg-mineral has-checked:bg-volt-tint lg:min-h-8"
+          >
+            <input
+              type="radio"
+              name={groupName}
+              checked={filters.customization === value}
+              onChange={() => onChange({ ...filters, customization: value })}
+              className="size-4 accent-alloy"
+            />
+            {label}
+          </label>
+        ))}
       </FilterGroup>
     </div>
   );
 }
 
 function PriceField({
-  id,
   label,
   value,
   onChange,
 }: {
-  id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <label htmlFor={id} className="block">
-      <span className="mb-1 block text-[0.6875rem] text-muted">{label}</span>
-      <span className="flex h-9 items-center rounded-sm border border-line bg-white px-2 focus-within:border-ink/40">
-        <span className="text-xs text-muted">₹</span>
-        <input
-          id={id}
-          type="number"
-          inputMode="numeric"
-          min="0"
-          step="100"
-          value={value}
-          onChange={(event) => onChange(event.target.value.replace(/^-/, ""))}
-          className="min-w-0 flex-1 bg-transparent pl-1 text-[0.75rem] text-ink focus:outline-none"
-        />
-      </span>
+    <label className="block min-w-0 text-xs text-muted">
+      {label}
+      <input
+        type="text"
+        inputMode="decimal"
+        value={value}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (/^\d{0,9}(?:\.\d{0,2})?$/.test(next)) onChange(next);
+        }}
+        className="mt-1 h-10 w-full rounded-md border border-line bg-white px-2 text-base text-alloy lg:text-sm"
+      />
     </label>
   );
 }

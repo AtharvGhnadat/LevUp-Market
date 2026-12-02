@@ -1,110 +1,177 @@
-import { Menu, Search, ShoppingCart } from "lucide-react";
-import { useState } from "react";
+import { Menu, ShoppingCart } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/auth/auth-context";
+import { useUnreadReplies } from "@/workspace/use-unread-replies";
 import { Logo } from "@/components/brand/Logo";
-import { Container } from "@/components/ui/Container";
-import { primaryNav } from "@/data/navigation";
+import { primaryNav, primaryNavCurrent } from "@/data/navigation";
+import { cn } from "@/lib/cn";
 import { to } from "@/lib/routes";
 import { useCart } from "@/state/cart";
+import { AccountNavigation } from "./AccountNavigation";
 import { HeaderSearch } from "./HeaderSearch";
 import { MobileMenu } from "./MobileMenu";
-import { NavDropdown, navItemClass } from "./NavDropdown";
+import { resourceNavCurrent } from "@/resources/navigation";
+import { ResourceLink } from "./ResourceLink";
 import { SearchDialog } from "./SearchDialog";
 
-function isActive(href: string, currentPath: string) {
-  return currentPath === href || (href !== "/" && currentPath.startsWith(`${href}/`));
+const desktopNavigation = "(min-width: 75rem)";
+
+function showNavigationDialog(dialog: HTMLDialogElement, trigger: HTMLButtonElement | null) {
+  const root = document.documentElement;
+  root.style.setProperty("--nav-scrollbar-width", `${window.innerWidth - root.clientWidth}px`);
+  trigger?.focus({ preventScroll: true });
+  dialog.showModal();
+  dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
 }
 
 export function SiteHeader({ currentPath }: { currentPath: string }) {
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [fragment, setFragment] = useState(() => window.location.hash);
   const [menuOpen, setMenuOpen] = useState(false);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
+  const searchDialog = useRef<HTMLDialogElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuDialog = useRef<HTMLDialogElement>(null);
   const { count } = useCart();
+  const { state } = useAuth();
+  const customer = state.status === "signed-in" ? state.user : undefined;
+  const unread = useUnreadReplies(customer?.id);
+  const currentHref = currentPath === "/" && fragment ? `/${fragment}` : currentPath;
+
+  function openSearch() {
+    const dialog = searchDialog.current;
+    if (!dialog || dialog.open) return;
+    showNavigationDialog(dialog, searchTrigger.current);
+  }
+
+  function openMenu() {
+    const dialog = menuDialog.current;
+    if (!dialog || dialog.open) return;
+    showNavigationDialog(dialog, menuTrigger.current);
+    setMenuOpen(true);
+  }
+
+  useEffect(() => {
+    const desktop = window.matchMedia(desktopNavigation);
+    function onLayoutChange(event: MediaQueryListEvent) {
+      if (!event.matches || !menuDialog.current?.open) return;
+      menuDialog.current.close();
+      searchTrigger.current?.focus({ preventScroll: true });
+    }
+
+    function onShortcut(event: KeyboardEvent) {
+      const target = event.target;
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== "k" ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest("input, textarea, select"))) ||
+        document.querySelector("dialog:modal")
+      ) {
+        return;
+      }
+      event.preventDefault();
+      openSearch();
+    }
+
+    function onHashChange() {
+      setFragment(window.location.hash);
+    }
+
+    desktop.addEventListener("change", onLayoutChange);
+    window.addEventListener("keydown", onShortcut);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      desktop.removeEventListener("change", onLayoutChange);
+      window.removeEventListener("keydown", onShortcut);
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-sm">
-      <Container className="flex h-16 items-center gap-3 sm:h-[72px] sm:gap-6 lg:h-20">
+    <header className="market-header">
+      <div className="market-bar">
         <Logo />
 
-        <nav aria-label="Primary" className="ml-4 hidden shrink-0 lg:block xl:ml-[30px]">
-          <ul className="flex items-center gap-5 xl:gap-6">
-            {primaryNav.map((item) => {
-              const active =
-                isActive(item.href, currentPath) ||
-                Boolean(item.children?.some((c) => isActive(c.href, currentPath)));
-              return (
-                <li key={item.label}>
-                  {item.children ? (
-                    <NavDropdown item={item} active={active} />
-                  ) : (
-                    <a
-                      href={to(item.href)}
-                      aria-current={active ? "page" : undefined}
-                      className={navItemClass}
-                    >
-                      {item.label}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
+        <nav aria-label="Primary" className="hidden shrink-0 min-[75rem]:block">
+          <ul className="market-primary">
+            {primaryNav.map(({ label, href }) => (
+              <li key={href}>
+                <a
+                  href={to(href)}
+                  aria-current={primaryNavCurrent(href, currentHref)}
+                  className="nav-site-link"
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+            <li>
+              <ResourceLink
+                href="/resources"
+                className="nav-site-link"
+                aria-current={resourceNavCurrent(currentPath)}
+              >
+                Resources
+              </ResourceLink>
+            </li>
+            <li>
+              <a
+                href={to("/about")}
+                className="nav-site-link"
+                aria-current={currentPath === "/about" ? "page" : undefined}
+              >
+                About
+              </a>
+            </li>
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-0.5 sm:gap-3 xl:gap-5">
-          <div className="hidden xl:block">
-            <HeaderSearch />
-          </div>
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            aria-haspopup="dialog"
-            aria-label="Search projects"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink hover:bg-ink/5 xl:hidden"
-          >
-            <Search aria-hidden="true" className="h-5 w-5" />
-          </button>
-
+        <div className="market-tools">
+          <HeaderSearch ref={searchTrigger} onOpen={openSearch} />
           <a
             href={to("/cart")}
             aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}
             aria-current={currentPath === "/cart" ? "page" : undefined}
-            className="relative inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink hover:bg-ink/5"
+            className={cn(
+              "nav-icon-control relative",
+              currentPath === "/cart" && "bg-mineral-deep",
+            )}
           >
-            <ShoppingCart aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.9} />
-            <span
-              aria-hidden="true"
-              className="absolute top-0.5 right-0 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-copper-action px-1 text-[0.625rem] font-bold text-white"
-            >
-              {count}
-            </span>
+            <ShoppingCart aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+            {count > 0 && (
+              <span aria-hidden="true" className="cart-count">
+                {count}
+              </span>
+            )}
           </a>
-
-          <a
-            href={to("/login")}
-            aria-current={currentPath === "/login" ? "page" : undefined}
-            className="hidden h-[38px] shrink-0 items-center whitespace-nowrap rounded-md bg-ink px-5 font-display text-[0.8125rem] font-bold text-white transition-colors hover:bg-ink-soft sm:inline-flex"
-          >
-            Login / Sign Up
-          </a>
-
+          <div className="market-account-slot">
+            <AccountNavigation currentPath={currentPath} unread={unread} />
+          </div>
           <button
+            ref={menuTrigger}
             type="button"
-            onClick={() => setMenuOpen(true)}
+            onClick={openMenu}
             aria-label="Open menu"
+            aria-haspopup="dialog"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-ink hover:bg-ink/5 lg:hidden"
+            className="nav-icon-control min-[75rem]:hidden"
           >
-            <Menu aria-hidden="true" className="h-6 w-6" />
+            <Menu aria-hidden="true" className="size-5" strokeWidth={1.75} />
           </button>
         </div>
-      </Container>
+      </div>
 
-      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchDialog ref={searchDialog} />
       <MobileMenu
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
+        ref={menuDialog}
+        currentHref={currentHref}
         currentPath={currentPath}
-        cartCount={count}
+        onClose={() => setMenuOpen(false)}
       />
     </header>
   );

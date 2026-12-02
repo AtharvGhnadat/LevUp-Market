@@ -1,147 +1,135 @@
-import { ArrowRight, Code2, Headphones, Layers, Settings, Truck } from "lucide-react";
-import { useId } from "react";
-import { ButtonLink } from "@/components/ui/Button";
+import { ChevronDown, Search } from "lucide-react";
+import { useState } from "react";
 import { Container } from "@/components/ui/Container";
-import { unsplash } from "@/lib/image";
 import { to } from "@/lib/routes";
 
-const HERO_IMAGE = "photo-1779309487417-6b44e5f4b036";
-
-const serviceLabels = [
-  { icon: Code2, label: "Complete Source Files" },
-  { icon: Layers, label: "Project Documentation" },
-  { icon: Headphones, label: "Development Support" },
-  { icon: Truck, label: "Digital & Hardware Delivery" },
+const categoryLinks = [
+  {
+    label: "Electronics & IoT",
+    href: "/projects?category=iot-electronics",
+  },
+  {
+    label: "Software & AI",
+    href: "/projects?category=software-development,artificial-intelligence-ml",
+  },
+  {
+    label: "Embedded Systems",
+    href: "/projects?category=embedded-systems",
+  },
+  {
+    label: "Robotics",
+    href: "/projects?category=robotics",
+  },
 ];
 
 export function HeroSection() {
+  const [artworkPending, setArtworkPending] = useState(true);
   return (
-    <section aria-labelledby="hero-title" className="relative overflow-hidden lg:min-h-[420px]">
-      <Container className="relative z-10 pt-[26px] pb-10 lg:pb-[30px]">
-        <div className="max-w-[560px]">
-          <p className="font-display text-[0.6875rem] font-bold tracking-[0.04em] text-ink uppercase sm:text-[0.8125rem]">
-            Software <Dot /> Electronics <Dot /> IoT <Dot /> Robotics <Dot /> Embedded
-          </p>
-
-          <h1 id="hero-title" className="mt-2.5 text-hero font-extrabold text-ink">
-            <span className="block">Engineering Projects</span>
-            <span className="block">From Idea to Working</span>
-            <span className="relative inline-block text-copper">
-              Implementation
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 300 12"
-                preserveAspectRatio="none"
-                className="absolute -bottom-[7px] left-0 h-[9px] w-[104%]"
-              >
-                <path
-                  d="M2 9C70 4 170 2 298 5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-          </h1>
-
-          <p className="mt-[22px] max-w-[450px] text-[1rem] leading-[1.55] text-ink">
-            Get ready-to-use projects or request a fully custom solution with source files,
-            documentation, and post-delivery support.
-          </p>
-
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:gap-5">
-            <ButtonLink href={to("/projects")} className="w-full sm:w-[194px]">
-              Explore Projects
-              <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />
-            </ButtonLink>
-            <ButtonLink
-              href={to("/custom-project")}
-              variant="outline"
-              className="w-full bg-white/40 sm:w-[257px]"
+    <section
+      aria-labelledby="hero-title"
+      className="home-hero flex min-h-[calc(100svh-var(--hero-header-offset))] flex-col border-b border-line bg-mineral pt-5 pb-4 sm:pt-9 sm:pb-6 lg:pt-10 lg:pb-7"
+    >
+      <Container className="flex flex-1 flex-col justify-between gap-5 sm:gap-7 lg:gap-8">
+        <div className="my-auto grid items-center gap-5 sm:gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)] lg:gap-9 xl:gap-12">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5"></div>
+            <h1
+              id="hero-title"
+              className="mt-2 text-[clamp(1.95rem,5.8vw,3.5rem)] leading-[1.06] font-extrabold tracking-[-0.055em] text-alloy sm:mt-3 lg:text-[clamp(2.5rem,4.25vw,3.875rem)]"
             >
-              <Settings aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2} />
-              Request Custom Project
-            </ButtonLink>
+              Ideas become projects.
+              <br />
+              Projects become <span className="text-volt-text">progress.</span>
+            </h1>
+            <p className="mt-3 max-w-[55ch] text-base leading-relaxed text-muted sm:mt-4 lg:text-lg">
+              Browse ready-made engineering projects in robotics, IoT, embedded systems, software
+              and AI, or request a custom build.
+            </p>
+            <div className="mt-4 flex flex-col gap-2.5 sm:mt-6 sm:flex-row">
+              <a
+                href={to("/projects")}
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-volt-action px-5 py-2.5 text-center font-display text-sm font-bold text-white shadow-xs transition-colors hover:bg-volt-action-hover"
+              >
+                Explore Projects
+              </a>
+              <a
+                href={to("/custom-project")}
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-alloy/30 bg-white/65 px-5 py-2.5 text-center font-display text-sm font-bold text-alloy transition-colors hover:border-alloy hover:bg-white"
+              >
+                Request Custom Development
+              </a>
+            </div>
+            <form
+              action={to("/projects")}
+              method="get"
+              role="search"
+              aria-label="Search projects"
+              className="mt-4 flex max-w-2xl items-stretch rounded-lg border border-alloy/40 bg-white shadow-card focus-within:border-alloy focus-within:outline-2 focus-within:outline-volt-action sm:mt-6"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 ps-3.5">
+                <Search aria-hidden="true" className="size-[1.125rem] shrink-0 text-muted" />
+                <input
+                  name="q"
+                  type="search"
+                  placeholder="Search projects"
+                  aria-label="Search projects, technologies or applications"
+                  className="min-h-11 w-full min-w-0 bg-transparent py-2 pe-2 text-base text-alloy placeholder:text-muted focus:outline-none sm:text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                aria-label="Search projects"
+                className="min-h-11 shrink-0 rounded-e-[0.4375rem] bg-alloy px-3.5 text-sm font-semibold text-white transition-colors hover:bg-alloy-soft focus-visible:-outline-offset-4 focus-visible:outline-white sm:px-5"
+              >
+                Search
+              </button>
+            </form>
+          </div>
+
+          <div className="home-hero-image relative mx-auto mt-9 w-full max-w-[18.5rem] sm:mt-12 sm:max-w-[29rem] lg:mt-16 lg:max-w-none">
+            {artworkPending && (
+              <div
+                aria-hidden="true"
+                className="loading-placeholder pointer-events-none absolute inset-0 rounded-lg"
+              />
+            )}
+            <img
+              src={to("/workbench/monochrome-electronics-kit-and-robot.webp")}
+              width={1636}
+              height={961}
+              fetchPriority="high"
+              onLoad={() => setArtworkPending(false)}
+              onError={() => setArtworkPending(false)}
+              alt="Illustrated electronics kit, microcontroller board, gas sensor and wheeled robot prototype"
+              className="relative h-auto w-full object-contain"
+            />
           </div>
         </div>
 
-        <ul className="mt-[30px] grid grid-cols-2 gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:items-center text-[0.6875rem] font-semibold text-ink">
-          {serviceLabels.map(({ icon: Icon, label }, i) => (
-            <li
-              key={label}
-              className={
-                i === 0
-                  ? "flex items-center gap-2 sm:pr-5"
-                  : "flex items-center gap-2 sm:border-l sm:border-line sm:px-5 sm:last:pr-0"
-              }
-            >
-              <Icon aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
-              {label}
-            </li>
-          ))}
-        </ul>
+        <nav
+          aria-label="Quick category navigation"
+          className="flex flex-col border-t border-line pt-2 lg:flex-row lg:items-center lg:justify-between lg:gap-5"
+        >
+          <a
+            href={to("/#categories")}
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md pe-2 text-sm font-bold text-alloy underline-offset-4 hover:underline"
+          >
+            Browse categories <ChevronDown aria-hidden="true" className="size-4 text-volt-text" />
+          </a>
+          <ul className="grid grid-cols-2 gap-x-2 sm:grid-cols-4 lg:flex lg:gap-3">
+            {categoryLinks.map(({ label, href }) => (
+              <li key={label}>
+                <a
+                  href={to(href)}
+                  className="inline-flex min-h-11 w-full items-center rounded-md px-2 text-sm font-medium text-alloy transition-colors hover:bg-white hover:text-volt-text lg:px-3"
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </Container>
-
-      {/* Desktop: framed photograph occupies the right of the hero. Below lg it stacks under the copy. */}
-      <div className="relative mx-auto aspect-[800/420] w-full max-w-[800px] lg:absolute lg:inset-y-0 lg:right-0 lg:mx-0 lg:aspect-auto lg:w-[55.6%] lg:max-w-none">
-        <HeroFrame />
-      </div>
     </section>
-  );
-}
-
-function Dot() {
-  return (
-    <span aria-hidden="true" className="mx-1.5">
-      ·
-    </span>
-  );
-}
-
-/** Geometric frame: copper slash, angled photograph, copper and slate wedges. */
-function HeroFrame() {
-  const uid = useId().replace(/:/g, "");
-  return (
-    <svg
-      viewBox="0 0 800 420"
-      preserveAspectRatio="xMinYMid slice"
-      role="img"
-      aria-label="Wheeled robot with a robotic arm, microcontroller and wiring"
-      className="absolute inset-0 h-full w-full"
-    >
-      <defs>
-        <clipPath id={`${uid}-photo`}>
-          <path d="M196 0H800V240L703 352Q689 368 667 367L74 341Q50 340 58 320Z" />
-        </clipPath>
-        <linearGradient id={`${uid}-slash`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#C2632A" />
-          <stop offset="1" stopColor="#E59A62" />
-        </linearGradient>
-        <linearGradient id={`${uid}-shade`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#172D38" stopOpacity=".35" />
-          <stop offset=".5" stopColor="#172D38" stopOpacity=".05" />
-          <stop offset="1" stopColor="#172D38" stopOpacity=".25" />
-        </linearGradient>
-      </defs>
-
-      <path d="M128 0H196L58 326Q52 340 37 340H12Q-2 340 4 327Z" fill={`url(#${uid}-slash)`} />
-      <path d="M800 232V306L738 382H684Z" fill="#D97736" />
-
-      <g clipPath={`url(#${uid}-photo)`}>
-        <rect x="40" y="0" width="760" height="420" fill="#172D38" />
-        <image
-          href={unsplash(HERO_IMAGE, 1400)}
-          x="50"
-          y="0"
-          width="750"
-          height="372"
-          preserveAspectRatio="xMidYMid slice"
-        />
-        <rect x="40" y="0" width="760" height="420" fill={`url(#${uid}-shade)`} />
-      </g>
-
-      <path d="M800 276V420H632Q652 420 664 406Z" fill="#172D38" />
-    </svg>
   );
 }
