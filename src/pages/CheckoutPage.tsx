@@ -7,13 +7,13 @@ import { isLocalCatalogEnabled } from "@/catalog/catalog-repository";
 import { isPreviewProjectSlug } from "@/catalog/catalog-state";
 import { cartSelections, checkoutReturnPath } from "@/commerce/cart-selection";
 import { CheckoutAddress, checkoutInput, emptyAddress } from "@/commerce/CheckoutAddress";
+import { CheckoutLayout } from "@/commerce/CheckoutLayout";
 import { OrderSummary } from "@/commerce/OrderSummary";
 import { useCommerceQuote } from "@/commerce/use-commerce-quote";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
 import { CheckoutError, openCashfree, startCheckout } from "@/lib/cashfree";
 import { formatExactPrice } from "@/lib/format";
-import { to } from "@/lib/routes";
+import { pushAppLocation, to } from "@/lib/routes";
 import { useCart, type CartItem } from "@/state/cart";
 import { loadAddresses, loadProfile, saveAddress } from "@/workspace/repository";
 import type { Address } from "@/workspace/model";
@@ -32,7 +32,7 @@ export function CheckoutPage() {
       <CheckoutFrame>
         <div className="max-w-xl space-y-4 rounded-lg border border-line bg-white p-5">
           <p>Choose an eligible project in your cart to continue.</p>
-          <ButtonLink href={to("/cart")} variant="ink">
+          <ButtonLink href={to("/cart")} variant="ink" data-app-navigation>
             Return to cart
           </ButtonLink>
         </div>
@@ -65,36 +65,68 @@ export function CheckoutPage() {
   );
 }
 
-function CheckoutFrame({ children }: { children: ReactNode }) {
+function CheckoutFrame({ children, payment = false }: { children: ReactNode; payment?: boolean }) {
   return (
-    <div className="bg-mineral py-7 sm:py-10">
-      <Container className="max-w-6xl">
-        <header className="mb-5 border-b border-line pb-4">
-          <a
-            href={to("/cart")}
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-volt-text hover:underline"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" /> Back to cart
-          </a>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Checkout</h1>
-          <p className="mt-2 text-muted">
-            Review your projects and delivery details before paying with Cashfree.
-          </p>
-        </header>
-        {children}
-      </Container>
-    </div>
+    <CheckoutLayout
+      step={payment ? "Payment" : "Details"}
+      title="Checkout"
+      action={
+        <a
+          href={to("/cart")}
+          data-app-navigation
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-volt-text hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" /> Back to cart
+        </a>
+      }
+    >
+      {children}
+    </CheckoutLayout>
   );
 }
 
-function CheckoutSection({ title, children }: { title: string; children: ReactNode }) {
+function CheckoutSection({
+  number,
+  title,
+  children,
+}: {
+  number: number;
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="min-w-0 rounded-lg border border-line bg-white p-4 sm:p-5">
-      <h2 className="mb-3 text-base font-bold">{title}</h2>
+    <section className="min-w-0 border-b border-line px-3 py-4 last:border-b-0 sm:px-5">
+      <h2 className="mb-3 flex items-center gap-2.5 text-base font-extrabold">
+        <span
+          aria-hidden
+          className="grid size-6 shrink-0 place-items-center rounded-sm bg-mineral text-xs font-semibold text-alloy"
+        >
+          {number}
+        </span>
+        {title}
+      </h2>
       {children}
     </section>
   );
 }
+
+// Retain the current customer's draft across client-side cart navigation.
+// The draft stays in this tab's memory and is never written to browser storage.
+let checkoutDraft:
+  | {
+      owner: string;
+      name: string;
+      phone: string;
+      shipping: typeof emptyAddress;
+      shippingEdited: boolean;
+      savedId: string;
+      saveShipping: boolean;
+      billingMode: string;
+      billing: typeof emptyAddress;
+      business: string;
+      taxId: string;
+    }
+  | undefined;
 function fromSaved(address: Address) {
   return {
     ...address,
@@ -107,20 +139,24 @@ function fromSaved(address: Address) {
 function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
   const selections = cartSelections(items);
   const hardware = selections?.some((item) => item.deliveryMethod !== "digital") ?? false;
+  const draft = checkoutDraft?.owner === user.id ? checkoutDraft : undefined;
   const [name, setName] = useState(
-    typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "",
+    draft?.name ??
+      (typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : ""),
   );
-  const [phone, setPhone] = useState("");
-  const [shipping, setShipping] = useState(emptyAddress);
+  const [phone, setPhone] = useState(draft?.phone ?? "");
+  const [shipping, setShipping] = useState(draft?.shipping ?? emptyAddress);
   const [addresses, setAddresses] = useState<Address[]>([]);
-  const [savedId, setSavedId] = useState("");
-  const shippingEdited = useRef(false);
-  const [saveShipping, setSaveShipping] = useState(false);
+  const [savedId, setSavedId] = useState(draft?.savedId ?? "");
+  const shippingEdited = useRef(draft?.shippingEdited ?? false);
+  const [saveShipping, setSaveShipping] = useState(draft?.saveShipping ?? false);
   const addressId = useRef<string | null>(null);
-  const [billingMode, setBillingMode] = useState(hardware ? "shipping" : "contact");
-  const [billing, setBilling] = useState(emptyAddress);
-  const [business, setBusiness] = useState("");
-  const [taxId, setTaxId] = useState("");
+  const [billingMode, setBillingMode] = useState(
+    draft?.billingMode === "separate" ? "separate" : hardware ? "shipping" : "contact",
+  );
+  const [billing, setBilling] = useState(draft?.billing ?? emptyAddress);
+  const [business, setBusiness] = useState(draft?.business ?? "");
+  const [taxId, setTaxId] = useState(draft?.taxId ?? "");
   const [busy, setBusy] = useState(false);
   const [recoverOrder, setRecoverOrder] = useState("");
   const working = useRef(false);
@@ -161,6 +197,33 @@ function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
     if (error) errorRef.current?.focus();
   }, [error]);
 
+  useEffect(() => {
+    checkoutDraft = {
+      owner: user.id,
+      name,
+      phone,
+      shipping,
+      shippingEdited: shippingEdited.current,
+      savedId,
+      saveShipping,
+      billingMode,
+      billing,
+      business,
+      taxId,
+    };
+  }, [
+    user.id,
+    name,
+    phone,
+    shipping,
+    savedId,
+    saveShipping,
+    billingMode,
+    billing,
+    business,
+    taxId,
+  ]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selections || !quote?.serviceable || !ready?.paymentsEnabled || working.current) return;
@@ -197,11 +260,11 @@ function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
         try {
           await openCashfree(started);
         } catch {
-          window.location.assign(destination);
+          pushAppLocation(destination);
         }
         return;
       }
-      window.location.assign(destination);
+      pushAppLocation(destination);
     } catch (failure) {
       if (failure instanceof CheckoutError && failure.code === "SIGN_IN") {
         window.location.assign(authEntry("/login", "/checkout"));
@@ -220,13 +283,10 @@ function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
   }
 
   return (
-    <CheckoutFrame>
-      <form
-        onSubmit={(event) => void submit(event)}
-        className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]"
-      >
-        <div className="min-w-0 space-y-4">
-          <CheckoutSection title="Contact details">
+    <CheckoutFrame payment={busy || !!recoverOrder}>
+      <form onSubmit={(event) => void submit(event)} className="commerce-grid min-w-0">
+        <div className="min-w-0 rounded-lg border border-alloy/15 bg-white">
+          <CheckoutSection number={1} title="Contact details">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="min-w-0 text-sm font-semibold">
                 Full name
@@ -265,7 +325,7 @@ function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
               </label>
             </div>
           </CheckoutSection>
-          <CheckoutSection title="Delivery">
+          <CheckoutSection number={2} title="Delivery">
             {selections?.some((item) => item.deliveryMethod !== "physical_kit") && (
               <p className="flex items-start gap-2 text-sm text-alloy">
                 <Download className="mt-0.5 size-4 shrink-0 text-volt-text" aria-hidden="true" />
@@ -289,7 +349,7 @@ function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
             )}
           </CheckoutSection>
           {hardware && (
-            <CheckoutSection title="Shipping address">
+            <CheckoutSection number={3} title="Shipping address">
               {addresses.length > 0 && (
                 <label className="mb-3 block text-sm font-semibold">
                   Saved address
@@ -349,7 +409,7 @@ function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
               )}
             </CheckoutSection>
           )}
-          <CheckoutSection title="Billing details">
+          <CheckoutSection number={hardware ? 4 : 3} title="Billing details">
             <label className="block text-sm font-semibold">
               Billing address
               <select
@@ -394,65 +454,76 @@ function CheckoutForm({ user, items }: { user: User; items: CartItem[] }) {
               </div>
             )}
           </CheckoutSection>
+          <CheckoutSection number={hardware ? 5 : 4} title="Payment">
+            <p className="flex items-start gap-2 text-sm text-muted">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+              {ready?.mode === "sandbox"
+                ? "Cashfree sandbox · test payment only."
+                : "Payment details are entered securely on Cashfree."}
+            </p>
+          </CheckoutSection>
         </div>
-        <OrderSummary quote={quote}>
-          {state.status === "loading" && (
-            <p role="status" className="text-sm text-muted">
-              Checking current price and availability…
-            </p>
-          )}
-          {state.status === "error" && (
-            <div role="alert" className="text-sm text-volt-text">
-              <p>{state.message}</p>
-              <Button variant="ghost" onClick={retry}>
-                Check again
-              </Button>
-            </div>
-          )}
-          {!selections && (
-            <p role="alert" className="text-sm text-volt-text">
-              Open the cart and select a valid edition for every project.
-            </p>
-          )}
-          {ready && !ready.paymentsEnabled && (
-            <p role="status" className="text-sm text-volt-text">
-              Payments are temporarily unavailable. Your selections stay in your cart.
-            </p>
-          )}
-          {error && (
-            <div
-              role="alert"
-              tabIndex={-1}
-              ref={errorRef}
-              className="rounded-md bg-volt-tint p-3 text-sm text-volt-text"
-            >
-              {error}
-            </div>
-          )}
-          {recoverOrder && !busy && (
-            <ButtonLink className="w-full" href={recoverOrder}>
-              Check saved order
-            </ButtonLink>
-          )}
-          <Button
-            className="h-auto min-h-11 w-full whitespace-normal px-3 py-2"
-            type="submit"
-            disabled={!ready?.paymentsEnabled || !quote?.serviceable || busy || !!recoverOrder}
+        <div
+          className={
+            quote && quote.items.length <= 2 && !error ? "commerce-sticky min-w-0" : "min-w-0"
+          }
+        >
+          <OrderSummary
+            quote={quote}
+            images={new Map(items.map((item) => [item.slug, item.configuration?.imageUrl]))}
           >
-            {busy
-              ? "Opening Cashfree…"
-              : quote
-                ? "Pay " + formatExactPrice(quote.totalPaise) + " with Cashfree"
-                : "Continue to payment"}
-            {!busy && <ArrowRight className="size-4 shrink-0" aria-hidden="true" />}
-          </Button>
-          <p className="flex items-start gap-2 text-sm text-muted">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            {ready?.mode === "sandbox"
-              ? "Cashfree sandbox · test payment only."
-              : "Payment details are entered securely on Cashfree."}
-          </p>
-        </OrderSummary>
+            {state.status === "loading" && (
+              <p role="status" className="text-sm text-muted">
+                Checking current price and availability…
+              </p>
+            )}
+            {state.status === "error" && (
+              <div role="alert" className="text-sm text-volt-text">
+                <p>{state.message}</p>
+                <Button variant="ghost" onClick={retry}>
+                  Check again
+                </Button>
+              </div>
+            )}
+            {!selections && (
+              <p role="alert" className="text-sm text-volt-text">
+                Open the cart and select a valid edition for every project.
+              </p>
+            )}
+            {ready && !ready.paymentsEnabled && (
+              <p role="status" className="text-sm text-volt-text">
+                Payments are temporarily unavailable. Your selections stay in your cart.
+              </p>
+            )}
+            {error && (
+              <div
+                role="alert"
+                tabIndex={-1}
+                ref={errorRef}
+                className="rounded-md bg-volt-tint p-3 text-sm text-volt-text"
+              >
+                {error}
+              </div>
+            )}
+            {recoverOrder && !busy && (
+              <ButtonLink className="w-full" href={recoverOrder} data-app-navigation>
+                Check saved order
+              </ButtonLink>
+            )}
+            <Button
+              className="h-auto min-h-11 w-full whitespace-normal px-3 py-2"
+              type="submit"
+              disabled={!ready?.paymentsEnabled || !quote?.serviceable || busy || !!recoverOrder}
+            >
+              {busy
+                ? "Opening Cashfree…"
+                : quote
+                  ? "Pay " + formatExactPrice(quote.totalPaise) + " with Cashfree"
+                  : "Continue to payment"}
+              {!busy && <ArrowRight className="size-4 shrink-0" aria-hidden="true" />}
+            </Button>
+          </OrderSummary>
+        </div>
       </form>
     </CheckoutFrame>
   );

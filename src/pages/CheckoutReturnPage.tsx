@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowRight, CheckCircle2, Clock, Download, PackageCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Ban,
+  Check,
+  Clock,
+  Download,
+  Hourglass,
+  PackageCheck,
+  RotateCcw,
+} from "lucide-react";
 import { useAuth } from "@/auth/auth-context";
 import { authEntry } from "@/auth/auth-navigation";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
+import { LogoMark } from "@/components/brand/Logo";
 import { cartSelection, checkoutOrderPath, checkoutReturnPath } from "@/commerce/cart-selection";
+import { CheckoutLayout } from "@/commerce/CheckoutLayout";
 import { OrderSummary } from "@/commerce/OrderSummary";
 import {
   CheckoutError,
@@ -41,7 +52,7 @@ const copy: Record<PaymentState, { title: string; detail: string; resume?: strin
   },
   paid: {
     title: "Order confirmed",
-    detail: "Cashfree confirmed your payment. Your order details and receipt are ready.",
+    detail: "Cashfree verified the payment for this order.",
   },
   failed: {
     title: "Payment failed",
@@ -66,7 +77,13 @@ const copy: Record<PaymentState, { title: string; detail: string; resume?: strin
   },
 };
 
-export function HardwareStatus({ fulfillment }: { fulfillment: Fulfillment }) {
+export function HardwareStatus({
+  fulfillment,
+  compact = false,
+}: {
+  fulfillment: Fulfillment;
+  compact?: boolean;
+}) {
   const label = {
     awaiting_dispatch: "Awaiting dispatch",
     dispatched: "Dispatched",
@@ -74,7 +91,7 @@ export function HardwareStatus({ fulfillment }: { fulfillment: Fulfillment }) {
     cancelled: "Cancelled",
   }[fulfillment.status];
   return (
-    <section className="rounded-lg border border-line bg-white p-4 text-sm">
+    <section className={compact ? "text-sm" : "rounded-lg border border-line bg-white p-4 text-sm"}>
       <h2 className="flex items-center gap-2 text-base font-bold">
         <PackageCheck className="size-5 text-volt-text" aria-hidden="true" /> Hardware delivery
       </h2>
@@ -134,44 +151,36 @@ export function ReceiptButton({ orderId }: { orderId: string }) {
 export function CheckoutReturnPage() {
   const orderId = new URLSearchParams(window.location.search).get("order") ?? "";
   const { state } = useAuth();
-  return (
-    <div className="bg-mineral py-8 sm:py-12">
-      <Container className="max-w-5xl">
-        {!orderPattern.test(orderId) ? (
-          <section className="rounded-lg border border-line bg-white p-5">
-            <h1 className="text-2xl font-bold">Find your order</h1>
-            <p className="mt-2 text-muted">
-              This payment link has no valid order reference. Open your orders to check your
-              purchase.
-            </p>
-            <ButtonLink className="mt-4" href={to("/dashboard/orders")}>
-              View orders
-            </ButtonLink>
-          </section>
-        ) : state.status === "signed-in" ? (
-          <PaymentResult key={state.user.id + orderId} orderId={orderId} />
+  return !orderPattern.test(orderId) ? (
+    <CheckoutLayout step="Payment" title="Find your order">
+      <section className="rounded-lg border border-line bg-white p-5">
+        <p className="mt-2 text-muted">
+          This payment link has no valid order reference. Open your orders to check your purchase.
+        </p>
+        <ButtonLink className="mt-4" href={to("/dashboard/orders")}>
+          View orders
+        </ButtonLink>
+      </section>
+    </CheckoutLayout>
+  ) : state.status === "signed-in" ? (
+    <PaymentResult key={state.user.id + orderId} orderId={orderId} />
+  ) : (
+    <CheckoutLayout step="Payment" title="Check payment status">
+      <section className="rounded-lg border border-line bg-white p-5">
+        {state.status === "loading" ? (
+          <p className="mt-2 text-muted" role="status">
+            Checking your account…
+          </p>
         ) : (
-          <section className="rounded-lg border border-line bg-white p-5">
-            <h1 className="text-2xl font-bold">Check payment status</h1>
-            {state.status === "loading" ? (
-              <p className="mt-2 text-muted" role="status">
-                Checking your account…
-              </p>
-            ) : (
-              <>
-                <p className="mt-2 text-muted">Sign in to the account that placed the order.</p>
-                <ButtonLink
-                  className="mt-4"
-                  href={authEntry("/login", checkoutReturnPath(orderId))}
-                >
-                  Sign in to view order
-                </ButtonLink>
-              </>
-            )}
-          </section>
+          <>
+            <p className="mt-2 text-muted">Sign in to the account that placed the order.</p>
+            <ButtonLink className="mt-4" href={authEntry("/login", checkoutReturnPath(orderId))}>
+              Sign in to view order
+            </ButtonLink>
+          </>
         )}
-      </Container>
-    </div>
+      </section>
+    </CheckoutLayout>
   );
 }
 
@@ -184,6 +193,9 @@ function PaymentResult({ orderId }: { orderId: string }) {
   const [resumeError, setResumeError] = useState("");
   const paidRemoved = useRef(false);
   const { items, remove } = useCart();
+  const [images] = useState(
+    () => new Map(items.map((item) => [item.slug, item.configuration?.imageUrl])),
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -250,78 +262,196 @@ function PaymentResult({ orderId }: { orderId: string }) {
   const title = error ? "Payment verification unavailable" : (info?.title ?? "Checking payment");
   const details =
     error || info?.detail || "We’re checking the latest status with your payment provider.";
-  const Icon = error ? AlertCircle : state === "paid" ? CheckCircle2 : Clock;
+  const paid = !error && state === "paid";
+  const hardware = payment?.quote.requiresShipping;
+  const digital = payment?.quote.items.some((line) => line.deliveryMethod !== "physical_kit");
+  const access = paid && payment?.hasDigitalAccess === true;
+  const paymentDate = paid && payment?.paidAt ? new Date(payment.paidAt) : null;
+  const Icon =
+    error || state === "failed"
+      ? AlertCircle
+      : state === "cancelled"
+        ? Ban
+        : state === "expired"
+          ? Hourglass
+          : state === "refunded"
+            ? RotateCcw
+            : Clock;
+  const statusColor =
+    error || state === "failed"
+      ? "bg-red-50 text-red-800"
+      : state === "cancelled" || state === "refunded"
+        ? "bg-mineral-deep text-alloy"
+        : "bg-volt-tint text-volt-text";
+  const orderPath = to(checkoutOrderPath(orderId));
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-      <div className="min-w-0 space-y-4">
-        <section className="min-w-0 rounded-lg border border-line bg-white p-5 sm:p-6">
-          <div role="status" aria-live="polite" aria-busy={checking}>
-            <Icon
-              className={
-                "mb-3 size-8 " + (state === "paid" && !error ? "text-success" : "text-volt-text")
-              }
-              aria-hidden="true"
-            />
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
-            <p className="mt-2 text-muted">{details}</p>
-            <p className="mt-3 text-sm text-muted wrap-anywhere">
-              Order <span className="font-mono text-alloy">{orderId}</span>
-            </p>
+    <CheckoutLayout step={paid ? "Confirmation" : "Payment"}>
+      <div className="mx-auto max-w-4xl">
+        <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 border-b border-alloy/15 py-5 sm:gap-x-5 sm:py-8">
+          {paid ? (
+            <span
+              className="commerce-confirmation-mark relative grid size-12 place-items-center rounded-md border border-alloy/15 bg-white sm:size-16"
+              aria-hidden
+            >
+              <LogoMark className="size-8 sm:size-10" />
+              <span className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-sm bg-alloy text-white ring-2 ring-mineral">
+                <Check className="size-3.5" strokeWidth={2.5} />
+              </span>
+            </span>
+          ) : (
+            <span
+              className={`grid size-12 place-items-center rounded-md sm:size-16 ${statusColor}`}
+              aria-hidden
+            >
+              <Icon className="size-5 sm:size-6" />
+            </span>
+          )}
+          <div className={paid ? "commerce-confirmation-heading min-w-0" : "min-w-0"}>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              {paid && <p className="mb-1 text-sm font-bold text-success">Payment verified</p>}
+              <h1 className="text-[clamp(1.5rem,4vw,2.7rem)] leading-tight font-extrabold tracking-tight">
+                {title}
+              </h1>
+              <p className="mt-1 max-w-[55ch] text-sm text-muted sm:text-base">{details}</p>
+              {state && checking && (
+                <p className="mt-1 text-sm text-muted">Checking for an update…</p>
+              )}
+            </div>
             {payment?.mode === "sandbox" && (
-              <p className="mt-2 text-sm font-semibold text-volt-text">Cashfree sandbox order</p>
+              <p className="mt-2 w-fit rounded-sm border border-volt/35 bg-volt-tint px-2 py-1 text-xs font-bold text-volt-text">
+                Cashfree sandbox order · Test payment
+              </p>
             )}
           </div>
-          {resumeError && (
-            <p role="alert" className="mt-3 rounded-md bg-volt-tint p-3 text-sm text-volt-text">
-              {resumeError}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <ButtonLink
-              href={to(checkoutOrderPath(orderId))}
-              variant={state === "paid" ? "primary" : "outline"}
-            >
-              View order <ArrowRight className="size-4" aria-hidden="true" />
-            </ButtonLink>
-            {state === "paid" && !error && payment?.hasReceipt && (
-              <ReceiptButton orderId={orderId} />
+          <dl className="col-span-2 flex min-w-0 flex-wrap gap-x-7 gap-y-2 text-sm sm:col-start-2">
+            <div className="min-w-0">
+              <dt className="text-xs font-semibold text-muted">
+                {payment ? "Order reference" : "Reference to check"}
+              </dt>
+              <dd className="mt-0.5 font-mono text-xs wrap-anywhere sm:text-sm">{orderId}</dd>
+            </div>
+            {paymentDate && Number.isFinite(paymentDate.valueOf()) && (
+              <div>
+                <dt className="text-xs font-semibold text-muted">Payment date</dt>
+                <dd className="mt-0.5 font-semibold">
+                  <time dateTime={paymentDate.toISOString()}>
+                    {new Intl.DateTimeFormat("en-IN", {
+                      dateStyle: "medium",
+                      timeZone: "Asia/Kolkata",
+                    }).format(paymentDate)}
+                  </time>
+                </dd>
+              </div>
             )}
-            {state !== "paid" && (
-              <Button variant="outline" onClick={checkAgain} disabled={checking || resuming}>
-                {checking ? "Checking…" : "Check status"}
-              </Button>
+          </dl>
+        </header>
+        {!paid && (
+          <section
+            className="mt-4 space-y-3 rounded-lg border border-line bg-white p-3 sm:p-4"
+            aria-label="Payment actions"
+          >
+            {resumeError && (
+              <p role="alert" className="text-sm text-red-800">
+                {resumeError}
+              </p>
             )}
-            {!error && info?.resume && payment?.canResume && (
-              <Button
-                className="h-auto min-h-11 whitespace-normal"
-                disabled={checking || resuming}
-                onClick={() => void resume()}
+            <div className="flex flex-wrap gap-2">
+              {!error && info?.resume && payment?.canResume && (
+                <Button
+                  className="h-auto min-h-11 whitespace-normal"
+                  disabled={checking || resuming}
+                  onClick={() => void resume()}
+                >
+                  {resuming ? "Opening Cashfree…" : info.resume}
+                </Button>
+              )}
+              {state !== "refunded" && (
+                <Button variant="outline" onClick={checkAgain} disabled={checking || resuming}>
+                  {checking ? "Checking…" : "Check status"}
+                </Button>
+              )}
+              <ButtonLink
+                href={orderPath}
+                variant={state === "refunded" ? "primary" : "ghost"}
+                data-app-navigation
               >
-                {resuming ? "Opening Cashfree…" : info.resume}
-              </Button>
-            )}
+                View order <ArrowRight className="size-4" aria-hidden />
+              </ButtonLink>
+              {error && (
+                <a
+                  href={to("/resources/support?" + new URLSearchParams({ order: orderId }))}
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-volt-text hover:underline"
+                >
+                  Contact support
+                </a>
+              )}
+            </div>
+          </section>
+        )}
+        {payment && !error && (
+          <div className={"mt-4 sm:mt-5 " + (paid ? "commerce-confirmation-items" : "")}>
+            <OrderSummary
+              quote={payment.quote}
+              paid={paid}
+              totalLabel={paid ? "Total paid" : "Order amount"}
+              images={images}
+            />
           </div>
-          {state === "paid" &&
-            payment?.quote.items.some((line) => line.deliveryMethod !== "physical_kit") && (
-              <a
-                href={to("/dashboard/projects")}
-                className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-volt-text hover:underline"
+        )}
+        {paid && (
+          <section
+            aria-label="After purchase"
+            className="commerce-confirmation-items mt-4 min-w-0 border-b border-alloy/15 py-3 sm:mt-5"
+          >
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
+              {payment?.fulfillment && <HardwareStatus fulfillment={payment.fulfillment} compact />}
+              {hardware && !payment?.fulfillment && (
+                <div className="text-sm">
+                  <h2 className="font-bold">Hardware delivery</h2>
+                  <p className="mt-1 text-muted">Check your order for delivery updates.</p>
+                </div>
+              )}
+              {digital && (
+                <div className="min-w-0 text-sm">
+                  <h2 className="flex items-center gap-2 text-base font-bold">
+                    <Download className="size-4 shrink-0 text-volt-text" aria-hidden /> Project
+                    files
+                  </h2>
+                  <p className="mt-1 text-muted">
+                    {access
+                      ? "Your assigned files are available in My Projects."
+                      : "File access is pending. Check your order for updates."}
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="mt-4 flex flex-wrap items-start gap-2">
+              {access && !hardware && (
+                <ButtonLink
+                  href={to("/dashboard/projects")}
+                  className="h-auto min-h-11 whitespace-normal"
+                  data-app-navigation
+                >
+                  Access Purchased Project <ArrowRight className="size-4 shrink-0" aria-hidden />
+                </ButtonLink>
+              )}
+              <ButtonLink
+                href={orderPath}
+                variant={access && !hardware ? "outline" : "primary"}
+                data-app-navigation
               >
-                <Download className="size-4" aria-hidden="true" /> Go to purchased projects
-              </a>
-            )}
-          {error && (
-            <a
-              href={to("/resources/support?" + new URLSearchParams({ order: orderId }))}
-              className="mt-3 inline-flex min-h-11 items-center font-semibold text-volt-text hover:underline"
-            >
-              Contact support
-            </a>
-          )}
-        </section>
-        {payment?.fulfillment && <HardwareStatus fulfillment={payment.fulfillment} />}
+                View order <ArrowRight className="size-4" aria-hidden />
+              </ButtonLink>
+              {access && hardware && (
+                <ButtonLink href={to("/dashboard/projects")} variant="outline" data-app-navigation>
+                  Access project files
+                </ButtonLink>
+              )}
+              {payment?.hasReceipt && <ReceiptButton orderId={orderId} />}
+            </div>
+          </section>
+        )}
       </div>
-      {payment && <OrderSummary quote={payment.quote} />}
-    </div>
+    </CheckoutLayout>
   );
 }

@@ -13,6 +13,15 @@ export function currentRoute(): string {
   return path.replace(/\/+$/, "") || "/";
 }
 
+export function pushAppLocation(href: string) {
+  const url = new URL(href, window.location.href);
+  if (url.href === window.location.href) return;
+  window.history.pushState(null, "", url);
+  window.dispatchEvent(new Event(appNavigationEvent));
+  window.scrollTo({ top: 0, behavior: "instant" });
+  requestAnimationFrame(() => document.getElementById("main")?.focus({ preventScroll: true }));
+}
+
 export function replaceAppLocation(href: string) {
   const oldURL = window.location.href;
   const url = new URL(href, oldURL);

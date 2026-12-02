@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Download, FileText, Package } from "lucide-react";
 import { useAuth } from "@/auth/auth-context";
 import { categories } from "@/data/categories";
 import { to } from "@/lib/routes";
@@ -11,7 +11,14 @@ import {
   TextLink,
 } from "@/components/workspace/WorkspaceUI";
 import { Field, SettingsForm } from "@/components/workspace/SettingsForm";
-import { dateLabel, isPurchased, statusLabel, ticketTopics, type Order } from "@/workspace/model";
+import {
+  dateLabel,
+  isPurchased,
+  statusLabel,
+  ticketTopics,
+  type Entitlement,
+  type Order,
+} from "@/workspace/model";
 import {
   markRepliesRead,
   createTicket,
@@ -243,7 +250,7 @@ function CommerceOrderDetails({
       <DataView {...query}>
         {(order) => (
           <>
-            <OrderSummary quote={order.quote} />
+            <OrderSummary quote={order.quote} paid={order.state === "paid"} />
             {order.fulfillment && <HardwareStatus fulfillment={order.fulfillment} />}
             {order.hasReceipt && <ReceiptButton orderId={orderId} />}
           </>
@@ -268,15 +275,17 @@ function CatalogFileDownload({ id, name }: { id: string; name: string }) {
     }
   }
   return (
-    <div className="workspace-row flex-wrap">
-      <span className="min-w-0 font-semibold wrap-anywhere">{name}</span>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 border-t border-line px-3 py-1 text-sm sm:px-4">
+      <FileText className="size-4 shrink-0 text-muted" aria-hidden />
+      <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{name}</span>
       <button
         type="button"
-        className="workspace-link min-h-11"
+        className="workspace-link ml-auto inline-flex min-h-11 items-center gap-1.5"
         onClick={() => void download()}
         disabled={pending}
         aria-label={"Download " + name}
       >
+        <Download className="size-4" aria-hidden />
         {pending ? "Authorizing…" : "Download"}
       </button>
       {error && (
@@ -287,50 +296,93 @@ function CatalogFileDownload({ id, name }: { id: string; name: string }) {
     </div>
   );
 }
+
+function AssignedFiles({ files }: { files: Entitlement[] }) {
+  return (
+    <>
+      <h3 className="bg-mineral/60 px-3 py-2 text-sm font-semibold sm:px-4">
+        Assigned deliverables
+      </h3>
+      {files.map((file) =>
+        file.catalog_file_id ? (
+          <CatalogFileDownload key={file.id} id={file.catalog_file_id} name={file.file_name} />
+        ) : (
+          <RouteRow
+            key={file.id}
+            href={orderUrl(file.order_id)}
+            title={file.file_name}
+            detail="View order for file delivery"
+          />
+        ),
+      )}
+    </>
+  );
+}
+
 export function CustomerProjects({ owner }: { owner: string }) {
   const query = useCustomerData(owner, loadProjects);
   return (
     <DataView {...query}>
       {({ orders, files }) => {
         const purchased = orders.filter(isPurchased);
+        const orderedFiles = new Map<string, Entitlement[]>();
+        for (const file of files) {
+          const group = orderedFiles.get(file.order_id) ?? [];
+          group.push(file);
+          orderedFiles.set(file.order_id, group);
+        }
+        const owned = new Set(orders.map((order) => order.id));
+        const otherFiles = files.filter((file) => !owned.has(file.order_id));
+        const visibleFiles = purchased
+          .flatMap((order) => orderedFiles.get(order.id) ?? [])
+          .concat(otherFiles);
         return (
-          <>
-            {purchased.length || files.length ? (
+          <div className="space-y-4">
+            {purchased.length || otherFiles.length ? (
               <>
-                {purchased.map((o) => (
-                  <section className="mb-5" key={o.id}>
-                    <SectionTitle>{statusLabel(o.status)}</SectionTitle>
-                    {o.order_items.map((item) => (
-                      <RouteRow
-                        key={item.id}
-                        title={item.projects?.title ?? item.project_id}
-                        detail={item.package_name + " package · Order " + o.id}
-                        href={orderUrl(o.id)}
-                      />
-                    ))}
+                {purchased.map((order) => (
+                  <section
+                    className="min-w-0 rounded-lg border border-line bg-white"
+                    key={order.id}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 px-3 pt-2 sm:px-4">
+                      <p className="min-w-0 text-xs text-muted wrap-anywhere">
+                        {statusLabel(order.status)} · {dateLabel(order.created_at)}
+                      </p>
+                      <a
+                        href={to(orderUrl(order.id))}
+                        className="workspace-link inline-flex min-h-11 items-center gap-1.5"
+                      >
+                        View order <ArrowRight className="size-4" aria-hidden />
+                      </a>
+                    </div>
+                    <ul className="space-y-2 px-3 pb-3 sm:px-4">
+                      {order.order_items.map((item) => (
+                        <li className="flex min-w-0 items-start gap-2.5" key={item.id}>
+                          <Package className="mt-0.5 size-4 shrink-0 text-volt-text" aria-hidden />
+                          <div className="min-w-0">
+                            <h3 className="font-bold wrap-anywhere">
+                              {item.projects?.title ?? item.project_id}
+                            </h3>
+                            <p className="text-sm text-muted">{item.package_name} edition</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    {orderedFiles.has(order.id) && (
+                      <AssignedFiles files={orderedFiles.get(order.id) ?? []} />
+                    )}
                   </section>
                 ))}
-                {files.length > 0 && (
-                  <section>
-                    <SectionTitle>Assigned deliverables</SectionTitle>
-                    {files.map((f) =>
-                      f.catalog_file_id ? (
-                        <CatalogFileDownload key={f.id} id={f.catalog_file_id} name={f.file_name} />
-                      ) : (
-                        <RouteRow
-                          key={f.id}
-                          href={orderUrl(f.order_id)}
-                          title={f.file_name}
-                          detail={"Order " + f.order_id}
-                        />
-                      ),
-                    )}
-                    {files.some((file) => !file.catalog_file_id) && (
-                      <p className="text-sm text-muted">
-                        Contact support for help with legacy file delivery.
-                      </p>
-                    )}
+                {otherFiles.length > 0 && (
+                  <section className="min-w-0 rounded-lg border border-line bg-white">
+                    <AssignedFiles files={otherFiles} />
                   </section>
+                )}
+                {visibleFiles.some((file) => !file.catalog_file_id) && (
+                  <p className="text-sm text-muted">
+                    Contact support for help with legacy file delivery.
+                  </p>
                 )}
               </>
             ) : (
@@ -338,7 +390,7 @@ export function CustomerProjects({ owner }: { owner: string }) {
                 Purchased packages and assigned files appear here when your order is confirmed.
               </EmptyState>
             )}
-          </>
+          </div>
         );
       }}
     </DataView>

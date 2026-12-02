@@ -260,6 +260,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
     add(project.slug, project.title, {
       projectId: project.id,
       imageUrl: project.primaryImageUrl,
+      categoryLabel: project.categoryLabel,
       packageId: activePackage.id,
       packageName: activePackage.name,
       deliveryMethod: effectiveDeliveryMethod,

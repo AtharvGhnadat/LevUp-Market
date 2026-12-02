@@ -30,13 +30,14 @@ const defaultOrigins = ["http://localhost:8443", "http://127.0.0.1:8443"];
 const providerIdPattern = /^lp_[a-f0-9]{32}$/;
 const paidOrderStates = ["paid", "in_progress", "qa_review", "shipped", "delivered"];
 const privateOrderFields =
-  "id,user_id,status,total_paise,currency,checkout_contact,pricing_snapshot";
+  "id,user_id,status,paid_at,total_paise,currency,checkout_contact,pricing_snapshot";
 const attemptFields = "id,order_id,provider_order_id,provider_mode,status,session_id,expires_at";
 
 type Purchase = {
   id: string;
   user_id: string;
   status: string;
+  paid_at: string | null;
   total_paise: number;
   currency: string;
   checkout_contact: Contact;
@@ -325,13 +326,24 @@ async function status(
       : order.status === "cancelled"
         ? "cancelled"
         : attempt.status;
-  const [document, fulfillment] = await Promise.all([
+  const [document, fulfillment, entitlement] = await Promise.all([
     db.from("order_documents").select("order_id").eq("order_id", order.id).maybeSingle(),
     db
       .from("order_fulfillments")
       .select("status,tracking_reference,dispatched_at")
       .eq("order_id", order.id)
       .maybeSingle<Fulfillment>(),
+    purchased
+      ? db
+          .from("deliverable_entitlements")
+          .select("id,project_deliverable_files!inner(id)")
+          .eq("order_id", order.id)
+          .eq("user_id", order.user_id)
+          .eq("is_active", true)
+          .eq("project_deliverable_files.is_active", true)
+          .limit(1)
+          .maybeSingle()
+      : null,
   ]);
   const { seller: _seller, ...quote } = order.pricing_snapshot;
   return {
@@ -345,6 +357,8 @@ async function status(
       order.status === "pending_payment" &&
       !["pending", "paid"].includes(state),
     hasReceipt: !!dbResult(document),
+    paidAt: purchased ? order.paid_at : null,
+    hasDigitalAccess: !!entitlement && !!dbResult(entitlement),
     fulfillment: dbResult(fulfillment),
   };
 }

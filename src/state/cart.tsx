@@ -18,6 +18,7 @@ export type CartDeliveryMethod = "digital" | "physical_kit" | "hybrid";
 export type CartConfiguration = {
   projectId?: string;
   imageUrl?: string;
+  categoryLabel?: string;
   packageId?: string;
   packageName?: string;
   deliveryMethod?: CartDeliveryMethod;

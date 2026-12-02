@@ -1,0 +1,70 @@
+@layer components {
+  .commerce-grid {
+    display: grid;
+    align-items: start;
+    gap: clamp(1rem, 3vw, 2rem);
+  }
+
+  .commerce-enter {
+    animation: commerce-enter 200ms ease-out both;
+  }
+
+  .commerce-cart-row {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 170ms ease-out,
+      opacity 150ms ease-out;
+  }
+
+  .commerce-cart-row[data-cart-removing] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  .commerce-confirmation-mark {
+    animation: commerce-enter 190ms ease-out both;
+  }
+
+  .commerce-confirmation-heading {
+    animation: commerce-enter 210ms 45ms ease-out both;
+  }
+
+  .commerce-confirmation-items {
+    animation: commerce-enter 220ms 95ms ease-out both;
+  }
+
+  @media (min-width: 64rem) {
+    .commerce-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(19rem, 34%);
+    }
+  }
+
+  @media (min-width: 64rem) and (min-height: 51rem) {
+    .commerce-sticky {
+      position: sticky;
+      top: 7rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .commerce-page *,
+    .commerce-page *::before,
+    .commerce-page *::after {
+      animation-duration: 0ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 0ms !important;
+    }
+  }
+}
+
+@keyframes commerce-enter {
+  from {
+    opacity: 0.85;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -59,6 +59,8 @@ export type OrderPayment = {
   quote: Quote;
   canResume: boolean;
   hasReceipt: boolean;
+  paidAt?: string | null;
+  hasDigitalAccess?: boolean;
   fulfillment: Fulfillment | null;
 };
 export type PaymentSession = {

@@ -103,6 +103,7 @@ export function ProductPurchaseCard({
     add(project.slug, project.title, {
       projectId: project.id,
       imageUrl: project.primaryImageUrl,
+      categoryLabel: project.categoryLabel,
       packageId: selectedPackage.id,
       packageName: selectedPackage.name,
       deliveryMethod: activeDeliveryCode,

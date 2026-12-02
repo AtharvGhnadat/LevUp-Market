@@ -7,6 +7,12 @@
 
 ## History
 
+### [2026-12-02] Cart, checkout, and receipt redesign
+
+Cart and checkout share a four-step progress indicator and a compact, server-priced summary. Checkout keeps the signed-in customer's draft in memory during in-app cart navigation. The return page separates verified payments from pending and unsuccessful attempts. Digital access actions require an active file entitlement. Hardware orders put the order and delivery details first.
+
+Newly generated A4 order receipts pair the LevUp masthead and a Cashfree verification strip with aligned billing and order details. The numbered item table repeats on continuation pages. A Volt total band and delivery instructions follow the final item. Sandbox receipts identify test payments on every page, and verified real payments use the standard receipt format. Stored PDFs retain their original layout.
+
 ### [2026-12-02] Storefront, product details, and About
 
 The header uses direct links with a matching mobile menu. The catalog adjusts card, filter, and page spacing. Product details use a compact gallery and package selector alongside purchase assurance, with responsive sticky section navigation and purchase actions. About adds original hardware illustrations and responsive sections covering the team?s purpose and project disciplines.

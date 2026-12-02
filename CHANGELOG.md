@@ -20,7 +20,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Changed
 
 - Refreshed the shared storefront navigation, catalog, product details, and About page.
-- Updated cart, checkout return, and the customer workspace to reflect verified payment and delivery status.
+- Redesigned cart and checkout with a shared progress indicator, compact order summaries, and a checkout draft that survives in-app cart navigation.
+- Updated payment confirmation and My Projects to display verified payment and delivery status. Digital access actions require an active entitlement on the order.
+- Redesigned the A4 payment receipt with a numbered item table, repeating page headings, and payment-mode labels for real and sandbox orders.
 - Replaced development-server payment routes with the `commerce` Edge Function. Hosted sandbox verification is pending.
 
 ### Security

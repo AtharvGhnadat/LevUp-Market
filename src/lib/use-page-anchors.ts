@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { pushAppLocation } from "./routes";
 function findAnchor(hash: string) {
   try {
     return document.getElementById(decodeURIComponent(hash.slice(1)));
@@ -29,6 +30,11 @@ export function usePageAnchors() {
         event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
       const url = new URL(anchor.href);
+      if (anchor.hasAttribute("data-app-navigation") && url.origin === location.origin) {
+        event.preventDefault();
+        pushAppLocation(url.href);
+        return;
+      }
       if (
         url.origin !== location.origin ||
         url.pathname !== location.pathname ||
