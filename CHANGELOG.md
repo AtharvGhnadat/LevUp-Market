@@ -23,6 +23,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Updated cart, checkout return, and the customer workspace to reflect verified payment and delivery status.
 - Replaced development-server payment routes with the `commerce` Edge Function. Hosted sandbox verification is pending.
 
+### Security
+
+- Updated the gRPC and WebSocket drivers in the Firebase dependency tree to patched versions.
+
 ## [0.5.0-dev.3] - 2026-11-29
 
 Feature-branch checkpoint `checkpoint/v0.5.0-dev.3`.
