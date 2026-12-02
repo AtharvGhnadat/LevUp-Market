@@ -1,2 +1,5 @@
-# AgentPlat packages this default favicon directly from source without LFS hydration.
+# Include storefront images in static deployments and clean Git checkouts.
 favicon.png -filter -diff -merge -text
+projects/*.jpg -filter -diff -merge -text
+workbench/*.jpg -filter -diff -merge -text
+workbench/*.png -filter -diff -merge -text

@@ -6,6 +6,10 @@
 
 ---
 
+## Vite storefront checks
+
+The Vercel storefront uses `pnpm build`, with `dist` as the output directory. The root `vercel.json` serves the application shell for direct links such as `/projects`, `/auth/callback`, and `/checkout/return`. On the deployed URL, open these routes in a new tab and refresh them. Check that a storefront image returns image data and a missing asset under `/assets/` returns HTTP 404.
+
 ## 1. Pre-Deployment Steps
 
 1. Verify all CI quality gates pass on `main` (lint, typecheck, build, unit tests).

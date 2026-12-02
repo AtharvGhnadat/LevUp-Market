@@ -168,8 +168,8 @@ textarea.brief-control {
 
   .brief-intro-photo {
     block-size: clamp(7rem, calc(47dvh - 10.5rem), 15rem);
-    background: var(--color-mineral-deep) url("/workbench/robotics.webp") center 12% / cover
-      no-repeat;
+    background: var(--color-mineral-deep)
+      url("/workbench/monochrome-electronics-kit-and-robot.webp") center 12% / cover no-repeat;
   }
 
   .brief-intro-note {
