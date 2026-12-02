@@ -28,6 +28,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Security
 
 - Updated the gRPC and WebSocket drivers in the Firebase dependency tree to patched versions.
+- Updated Vite to 8.1.6 and pinned transitive cross-spawn to 7.1.0 to address development-tooling advisories.
 
 ## [0.5.0-dev.3] - 2026-11-29
 

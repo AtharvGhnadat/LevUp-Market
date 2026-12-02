@@ -4,4 +4,5 @@
 
 overrides:
   "@firebase/firestore>@grpc/grpc-js": 1.14.7
+  cross-spawn: 7.1.0
   "faye-websocket>websocket-driver": 0.8.1
