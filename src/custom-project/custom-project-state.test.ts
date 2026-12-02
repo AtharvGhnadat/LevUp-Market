@@ -160,19 +160,21 @@ describe("custom-project-state attachments, prefill, draft, and export", () => {
     };
 
     const state = validState();
+    const withinTtl = new Date("2026-11-20T12:00:00Z");
     const savedAt = saveCustomProjectDraft(mockStorage, state, new Date("2026-11-18T12:00:00Z"));
     expect(savedAt).toBe("2026-11-18T12:00:00.000Z");
 
-    const loaded = loadCustomProjectDraft(mockStorage);
+    const loaded = loadCustomProjectDraft(mockStorage, withinTtl);
     expect(loaded?.state.title).toBe(state.title);
     expect(loaded?.savedAt).toBe(savedAt);
 
+    clearCustomProjectDraft(mockStorage);
+    expect(loadCustomProjectDraft(mockStorage, withinTtl)).toBeNull();
+
     // Test TTL expiry (older than 7 days)
+    saveCustomProjectDraft(mockStorage, state, new Date("2026-11-18T12:00:00Z"));
     const eightDaysLater = new Date("2026-11-26T13:00:00Z");
     expect(loadCustomProjectDraft(mockStorage, eightDaysLater)).toBeNull();
-
-    clearCustomProjectDraft(mockStorage);
-    expect(loadCustomProjectDraft(mockStorage)).toBeNull();
   });
 
   it("builds a clean JSON export marked explicitly as frontend prototype only", () => {
