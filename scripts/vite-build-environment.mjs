@@ -6,5 +6,5 @@ const developmentBuild = args.some(
     ((arg === "--mode" || arg === "-m") && args[index + 1] === "development"),
 );
 
-// Keep a local dotenv NODE_ENV=development from changing an ordinary production build.
-if (!developmentBuild) process.env.NODE_ENV ??= "production";
+// An ordinary storefront build always uses the production runtime, including on Vercel.
+if (!developmentBuild) process.env.NODE_ENV = "production";
